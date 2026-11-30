@@ -1,0 +1,123 @@
+# Builds the desktop installers.
+#
+# - Push a tag like v0.2.0: builds both installers with that version and
+#   attaches them to a draft GitHub Release (publish it by hand).
+# - Push to main, or a pull request that touches the app: builds both
+#   installers and keeps them as downloadable run artifacts.
+# - Actions tab > "Desktop installers" > Run workflow: same as above, on demand.
+#
+# Optional repository variable PK_SERVER (Settings > Secrets and variables >
+# Actions > Variables) pre-fills the share server address in the app.
+name: Desktop installers
+
+on:
+  push:
+    tags: ["v*"]
+    branches: [main]
+    paths: &app-paths
+      - ".github/workflows/desktop.yml"
+      - "apps/desktop/**"
+      - "apps/web/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+  pull_request:
+    paths: *app-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple Silicon + Intel)
+            os: macos-latest
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+            build-args: --target universal-apple-darwin --bundles dmg
+            output: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            artifact: PointKing-macOS
+          - name: Windows (x64)
+            os: windows-latest
+            rust-targets: ""
+            build-args: --bundles nsis
+            output: apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            artifact: PointKing-Windows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.rust-targets }}
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - run: npm ci
+
+      - name: Build installer
+        shell: bash
+        env:
+          VITE_PK_SERVER: ${{ vars.PK_SERVER }}
+        run: |
+          # On a version tag, stamp the installer with the tag's version.
+          config="$RUNNER_TEMP/tauri.ci.json"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME is not a version like v1.2.3"
+              exit 1
+            fi
+            printf '{ "version": "%s" }\n' "$version" > "$config"
+          else
+            echo '{}' > "$config"
+          fi
+          npm run desktop:build -- --ci ${{ matrix.build-args }} --config "$config"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.output }}
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: installers
+          merge-multiple: true
+
+      - name: Create draft release with the installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" installers/* \
+            --draft \
+            --verify-tag \
+            --title "PointKing $GITHUB_REF_NAME" \
+            --generate-notes
