@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PointKing（Tauri 验证）</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-rows: auto 1fr; font: 12.5px/1.5 -apple-system, system-ui, "PingFang SC", sans-serif; background: #0a0b10; color: #e6e8ec; }
+  header { display: flex; align-items: center; gap: 14px; padding: 6px 12px; background: #15171c; border-bottom: 1px solid #2a2e36; min-width: 0; }
+  header b { white-space: nowrap; }
+  #ready { color: #8c929d; white-space: nowrap; }
+  #drops { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ffb27a; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+  <header>
+    <b>Tauri 验证壳</b>
+    <span id="ready">…</span>
+    <span id="drops">把文件拖到窗口任意位置，这里会显示 Rust 收到的路径</span>
+  </header>
+  <iframe id="app" src="app/index.html?fixture=fixtures/sample.pdf" title="PointKing"></iframe>
+  <script>
+    const { invoke } = window.__TAURI__.core;
+    const { listen } = window.__TAURI__.event;
+    invoke('page_ready').then(ms => {
+      document.getElementById('ready').textContent = `进程启动 → 页面脚本运行：${ms} ms`;
+    });
+
+    // Self-check: does the existing PointKing UI run under WKWebView,
+    // including PDF.js and its module worker? Result is readable at /api/ping.
+    const started = performance.now();
+    async function checkUi() {
+      const doc = document.getElementById('app').contentDocument;
+      const report = { lucide_svgs: 0, pdf_pages: 0, pdf_inked_pixels: 0, brand: '', ms: 0 };
+      for (let i = 0; i < 100; i++) {
+        report.lucide_svgs = doc.querySelectorAll('svg.lucide').length;
+        report.brand = doc.querySelector('#brandName')?.textContent || '';
+        const canvas = doc.querySelector('#pageStack canvas');
+        report.pdf_pages = doc.querySelectorAll('#pageStack .doc-page').length;
+        if (canvas && canvas.width > 0) {
+          const px = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+          let inked = 0;
+          for (let p = 0; p < px.length; p += 16) if (px[p + 3] > 0 && px[p] < 128) inked++;
+          report.pdf_inked_pixels = inked;
+          if (inked > 0) break;
+        }
+        await new Promise(r => setTimeout(r, 100));
+      }
+      report.ms = Math.round(performance.now() - started);
+      invoke('ui_check', { report });
+    }
+    document.getElementById('app').addEventListener('load', () => checkUi().catch(e => invoke('ui_check', { report: { error: String(e) } })));
+    listen('pk-dropped', e => {
+      const paths = e.payload || [];
+      document.getElementById('drops').textContent = `收到 ${paths.length} 个文件：${paths.join('，')}`;
+    });
+  </script>
+</body>
+</html>

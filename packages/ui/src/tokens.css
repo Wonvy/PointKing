@@ -1,0 +1,85 @@
+/*
+ * PointKing design tokens. Light values on :root, dark values for the system
+ * dark mode and for an explicit data-theme="dark". System fonts only: the app
+ * must work offline and in mainland China, where Google Fonts is unreliable.
+ */
+:root {
+  --bg: #eceef2;
+  --surface: #ffffff;
+  --surface-2: #f5f6f8;
+  --surface-3: #e4e7ec;
+  --line: #dcdfe5;
+  --line-strong: #c3c8d1;
+  --ink: #14161b;
+  --ink-2: #454b57;
+  --muted: #6f7682;
+  --brand: #ff5a12;
+  --brand-ink: #b53a00;
+  --grad: linear-gradient(135deg, #ffe500 0%, #ff8a00 48%, #ff2e00 100%);
+  --suggest: #2c67f2;
+  --edit: #7646f0;
+  --delete: #db3439;
+  --ok: #0f9459;
+  --wait: #b87900;
+  --canvas: #e9ebef;
+  --canvas-dot: rgba(20, 22, 27, 0.12);
+  --shadow: 0 1px 2px rgba(20, 22, 27, 0.06), 0 14px 36px rgba(20, 22, 27, 0.1);
+  --shadow-s: 0 1px 2px rgba(20, 22, 27, 0.08), 0 4px 12px rgba(20, 22, 27, 0.06);
+  --page-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.12);
+  --radius: 10px;
+  --font-body: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d0e11;
+    --surface: #17191e;
+    --surface-2: #1d2026;
+    --surface-3: #121317;
+    --line: #2a2e36;
+    --line-strong: #3b404b;
+    --ink: #f1f2f4;
+    --ink-2: #b8bdc7;
+    --muted: #8c929d;
+    --brand: #ff6e2e;
+    --brand-ink: #ff9a62;
+    --suggest: #6a93ff;
+    --edit: #a182ff;
+    --delete: #ff6a6e;
+    --ok: #35c98c;
+    --wait: #f0b53a;
+    --canvas: #0f1014;
+    --canvas-dot: rgba(255, 255, 255, 0.08);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px rgba(0, 0, 0, 0.45);
+    --shadow-s: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.3);
+    --page-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 30px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0d0e11;
+  --surface: #17191e;
+  --surface-2: #1d2026;
+  --surface-3: #121317;
+  --line: #2a2e36;
+  --line-strong: #3b404b;
+  --ink: #f1f2f4;
+  --ink-2: #b8bdc7;
+  --muted: #8c929d;
+  --brand: #ff6e2e;
+  --brand-ink: #ff9a62;
+  --suggest: #6a93ff;
+  --edit: #a182ff;
+  --delete: #ff6a6e;
+  --ok: #35c98c;
+  --wait: #f0b53a;
+  --canvas: #0f1014;
+  --canvas-dot: rgba(255, 255, 255, 0.08);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px rgba(0, 0, 0, 0.45);
+  --shadow-s: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.3);
+  --page-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 30px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}

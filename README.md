@@ -2,6 +2,33 @@
 
 Language: [中文](#中文) | [English](#english)
 
+## PointKing 2.0（开发中）
+
+2.0 正在重写为 TypeScript monorepo：设计师用 Tauri 桌面端（macOS / Windows），客户用浏览器。旧版（根目录的 `index.html`、`script.js`、`server.mjs`）在新版上线前保持原样可用。
+
+```text
+apps/web        标注界面（React + Vite），浏览器和桌面端共用
+apps/desktop    Tauri 2 桌面外壳
+packages/annotate  标注数据模型、几何计算、旧数据转换
+packages/library   本地文件库（IndexedDB）与旧版数据迁移
+packages/viewer    PDF / 图片页面加载与渲染
+packages/ui        设计 tokens
+packages/i18n      中英文文案
+```
+
+需要 Node 22.13+；桌面端还需要 Rust。
+
+```bash
+npm install
+npm run dev            # 浏览器打开 http://localhost:5173
+npm test               # 单元测试
+npm run typecheck      # 类型检查
+npm run desktop:dev    # 桌面端开发模式
+npm run desktop:build  # 打包桌面端
+```
+
+迁移进度见 [docs/p0-parity.md](docs/p0-parity.md)，整体方案见 [docs/pointking-2-proposal.html](docs/pointking-2-proposal.html)。
+
 ## 中文
 
 PointKing 是一个面向设计稿、图片和 PDF 的本地批注工作台。它运行在浏览器中，支持多文档管理、画布缩放、矩形批注、图片粘贴和局域网手机调试。
