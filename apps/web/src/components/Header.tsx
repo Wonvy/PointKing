@@ -1,0 +1,70 @@
+import { CircleHelp, Moon, Sun } from "lucide-react";
+import { cx } from "@pointking/ui";
+import { PREF_LANGUAGE, PREF_THEME, preferences, useApp, useT } from "../store";
+import { HelpMenu } from "./HelpMenu";
+
+export function Header() {
+  const t = useT();
+  const name = useApp((state) => state.currentName);
+  const pageCount = useApp((state) => state.loaded?.pages.length ?? 0);
+  const theme = useApp((state) => state.theme);
+  const language = useApp((state) => state.language);
+  const helpOpen = useApp((state) => state.helpOpen);
+
+  const isDark =
+    theme === "dark" || (theme === "system" && globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches);
+
+  return (
+    <header className="header">
+      <div className="wordmark">
+        <img src="./favicon.svg" alt="" />
+        <b>PointKing</b>
+      </div>
+      <nav className="crumbs" aria-label="breadcrumb">
+        <span>{t("files")}</span>
+        <span aria-hidden="true">/</span>
+        <b title={name}>{name || "—"}</b>
+        {pageCount > 0 && <em>{t("pages", { n: pageCount })}</em>}
+      </nav>
+      <div className="header-actions">
+        <div className="help-wrap">
+          <button
+            type="button"
+            className={cx("btn ghost help-btn", helpOpen && "is-on")}
+            data-tour="help"
+            aria-expanded={helpOpen}
+            onClick={() => useApp.setState({ helpOpen: !helpOpen })}
+          >
+            <CircleHelp size={16} />
+            {t("help")}
+          </button>
+          {helpOpen && <HelpMenu />}
+        </div>
+        <button
+          type="button"
+          className="icon-btn"
+          title={t("toggleTheme")}
+          aria-label={t("toggleTheme")}
+          onClick={() => {
+            const next = isDark ? "light" : "dark";
+            preferences.set(PREF_THEME, next);
+            useApp.setState({ theme: next });
+          }}
+        >
+          {isDark ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
+        <button
+          type="button"
+          className="btn ghost lang"
+          onClick={() => {
+            const next = language === "zh" ? "en" : "zh";
+            preferences.set(PREF_LANGUAGE, next);
+            useApp.setState({ language: next });
+          }}
+        >
+          {t("switchLanguage")}
+        </button>
+      </div>
+    </header>
+  );
+}

@@ -1,2 +1,8 @@
 .vs/
 data/shares/
+node_modules/
+dist/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+spikes/*/node_modules/
+spikes/*/src-tauri/target/
