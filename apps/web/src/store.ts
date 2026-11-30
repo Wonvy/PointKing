@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { Annotation, AnnotationKind } from "@pointking/annotate";
 import { type Language, type MessageKey, detectLanguage, translate } from "@pointking/i18n";
-import type { DocumentSummary } from "@pointking/library";
+import type { DocumentSummary, ShareLink } from "@pointking/library";
 import type { LoadedDocument } from "@pointking/viewer";
 
 /** Width of a page on the canvas at 100% zoom, in CSS pixels. */
@@ -49,6 +49,38 @@ export interface AppState {
   helpOpen: boolean;
   /** The canvas hint was closed for this session. */
   hintDismissed: boolean;
+  /** Live state of the video page's player; null when no video is open. */
+  playback: Playback | null;
+  /** Audio peaks (0–1) for the waveform under the video timeline. */
+  waveform: number[] | null;
+  timelineZoom: number;
+  magnifier: boolean;
+  magnifierScale: number;
+  /** Where the magnifier lens is showing, or null when hidden. */
+  lens: { x: number; y: number; pageId: string } | null;
+  railCollapsed: boolean;
+  panelCollapsed: boolean;
+  railWidth: number;
+  panelWidth: number;
+  /** "client" when opened from a share link (/s/:id). */
+  mode: "designer" | "client";
+  /** Set in client mode once the access code was accepted. */
+  client: { shareId: string; name: string; inviter: string } | null;
+  /** Why a client was sent back to the access-code page, if they were. */
+  gateNotice: "revoked" | null;
+  /** The open document's share, in designer mode. */
+  currentShare: ShareLink | null;
+  shareStatus: "idle" | "syncing" | "ok" | "offline" | "gone";
+  shareOpen: boolean;
+}
+
+export interface Playback {
+  time: number;
+  duration: number;
+  paused: boolean;
+  rate: number;
+  volume: number;
+  muted: boolean;
 }
 
 const storage = {
@@ -70,8 +102,11 @@ const storage = {
 
 export const PREF_LANGUAGE = "pointking2.language";
 export const PREF_THEME = "pointking2.theme";
+export const PREF_DESIGNER_NAME = "pointking2.designerName";
 export const PREF_LAST_DOCUMENT = "pointking2.lastDocument";
 export const PREF_ONBOARDED = "pointking2.onboardedAt";
+export const PREF_MAGNIFIER_SCALE = "pointking2.magnifierScale";
+export const PREF_LAYOUT = "pointking2.layout";
 
 export function startTour(): void {
   useApp.setState({ tour: { open: true, step: 0 }, helpOpen: false });
@@ -92,6 +127,10 @@ function initialTheme(): ThemeChoice {
   const value = storage.get(PREF_THEME);
   return value === "light" || value === "dark" ? value : "system";
 }
+
+// Read while the store is created below, so they must come first.
+export const RAIL_WIDTH = { min: 200, max: 420, initial: 260 };
+export const PANEL_WIDTH = { min: 260, max: 520, initial: 340 };
 
 export const useApp = create<AppState>(() => ({
   ready: false,
@@ -118,7 +157,69 @@ export const useApp = create<AppState>(() => ({
   tour: { open: false, step: 0 },
   helpOpen: false,
   hintDismissed: false,
+  playback: null,
+  waveform: null,
+  timelineZoom: 1,
+  magnifier: false,
+  magnifierScale: clampScale(Number(storage.get(PREF_MAGNIFIER_SCALE)) || 2),
+  lens: null,
+  ...initialLayout(),
+  mode: "designer",
+  client: null,
+  gateNotice: null,
+  currentShare: null,
+  shareStatus: "idle",
+  shareOpen: false,
 }));
+
+function clampScale(value: number): number {
+  return Math.min(4, Math.max(1, Math.round(value)));
+}
+
+export function setMagnifierScale(value: number): void {
+  const scale = clampScale(value);
+  storage.set(PREF_MAGNIFIER_SCALE, String(scale));
+  useApp.setState({ magnifierScale: scale });
+}
+
+interface Layout {
+  railCollapsed: boolean;
+  panelCollapsed: boolean;
+  railWidth: number;
+  panelWidth: number;
+}
+
+
+function initialLayout(): Layout {
+  const fallback: Layout = {
+    railCollapsed: false,
+    panelCollapsed: false,
+    railWidth: RAIL_WIDTH.initial,
+    panelWidth: PANEL_WIDTH.initial,
+  };
+  try {
+    const saved = JSON.parse(storage.get(PREF_LAYOUT) ?? "{}") as Partial<Layout>;
+    return {
+      railCollapsed: saved.railCollapsed === true,
+      panelCollapsed: saved.panelCollapsed === true,
+      railWidth: clampWidth(saved.railWidth, RAIL_WIDTH),
+      panelWidth: clampWidth(saved.panelWidth, PANEL_WIDTH),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function clampWidth(value: unknown, range: { min: number; max: number; initial: number }): number {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.min(range.max, Math.max(range.min, number)) : range.initial;
+}
+
+export function setLayout(patch: Partial<Layout>): void {
+  useApp.setState(patch);
+  const { railCollapsed, panelCollapsed, railWidth, panelWidth } = useApp.getState();
+  storage.set(PREF_LAYOUT, JSON.stringify({ railCollapsed, panelCollapsed, railWidth, panelWidth }));
+}
 
 export { storage as preferences };
 

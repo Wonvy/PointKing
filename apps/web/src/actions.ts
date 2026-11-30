@@ -8,11 +8,19 @@ import {
   touch,
 } from "@pointking/annotate";
 import { Library, migrateLegacyData } from "@pointking/library";
-import { UnsupportedFileError, configurePdfWorker, createThumbnail, fileFamily, loadDocument } from "@pointking/viewer";
+import {
+  UnsupportedFileError,
+  audioPeaks,
+  configurePdfWorker,
+  createThumbnail,
+  fileFamily,
+  loadDocument,
+} from "@pointking/viewer";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import {
   MAX_ZOOM,
   MIN_ZOOM,
+  PREF_DESIGNER_NAME,
   PREF_LAST_DOCUMENT,
   maybeStartTour,
   preferences,
@@ -22,6 +30,7 @@ import {
   t,
   useApp,
 } from "./store";
+import { adjacentAnnotation, isTimed, player } from "./video";
 
 configurePdfWorker(pdfWorkerUrl);
 
@@ -58,11 +67,7 @@ export async function openFiles(files: readonly File[]): Promise<void> {
   let firstKey: string | null = null;
   for (const file of files) {
     const family = fileFamily(file.type, file.name);
-    if (family === "video") {
-      showToast(t("videoPending"));
-      continue;
-    }
-    if (family !== "pdf" && family !== "image") {
+    if (family === "unknown") {
       showToast(t("unsupported"));
       continue;
     }
@@ -78,7 +83,15 @@ export async function openFiles(files: readonly File[]): Promise<void> {
 export async function openDocument(key: string): Promise<void> {
   const sequence = ++openSequence;
   flushSave();
-  useApp.setState({ loading: true, draft: null, editingId: null, selectedId: null, hoverId: null });
+  useApp.setState({
+    loading: true,
+    draft: null,
+    editingId: null,
+    selectedId: null,
+    hoverId: null,
+    waveform: null,
+    timelineZoom: 1,
+  });
   try {
     const record = await lib().getDocument(key);
     if (!record) throw new Error("not found");
@@ -109,6 +122,13 @@ export async function openDocument(key: string): Promise<void> {
     requestView("fit");
     maybeStartTour();
 
+    const videoPage = loaded.pages.find((page) => page.kind === "video");
+    if (videoPage && record.data) {
+      void audioPeaks(record.data, 720, videoPage.kind === "video" ? videoPage.duration : undefined).then((peaks) => {
+        if (sequence === openSequence) useApp.setState({ waveform: peaks });
+      });
+    }
+
     const firstPage = loaded.pages[0];
     if (firstPage && (!record.thumbnail || record.pageCount !== loaded.pages.length)) {
       const thumbnail = record.thumbnail ?? (await createThumbnail(firstPage).catch(() => ""));
@@ -138,7 +158,9 @@ async function reloadCurrent(): Promise<void> {
   });
   useApp.getState().loaded?.dispose();
   useApp.setState({ loaded });
-  await lib().updateDocument(currentKey, { pageCount: loaded.pages.length });
+  const firstPage = loaded.pages[0];
+  const thumbnail = !record.thumbnail && firstPage ? await createThumbnail(firstPage).catch(() => "") : undefined;
+  await lib().updateDocument(currentKey, { pageCount: loaded.pages.length, ...(thumbnail ? { thumbnail } : {}) });
   await refreshDocuments();
 }
 
@@ -173,6 +195,54 @@ export async function pasteFromClipboardButton(): Promise<void> {
   }
 }
 
+/** Adds dropped or chosen images to the open document as new pages. */
+export async function appendImages(files: readonly File[]): Promise<void> {
+  const images = files.filter((file) => fileFamily(file.type, file.name) === "image");
+  const others = files.filter((file) => fileFamily(file.type, file.name) !== "image");
+  const state = useApp.getState();
+  if (!state.currentKey || !state.loaded || images.length === 0) {
+    await openFiles(files);
+    return;
+  }
+  let lastPageId = "";
+  for (const file of images) {
+    const current = useApp.getState().loaded;
+    const page = await lib().appendPage(state.currentKey, file, (current?.mainPageCount ?? 0) + 1);
+    lastPageId = page.pageId;
+  }
+  await reloadCurrent();
+  if (lastPageId) requestView("focus-page", lastPageId);
+  showToast(images.length === 1 ? t("pasted") : t("addedPages", { n: images.length }));
+  if (others.length) await openFiles(others);
+}
+
+export async function createBoard(): Promise<void> {
+  const board = await lib().addBoard(t("newBoard"));
+  await refreshDocuments();
+  await openDocument(board.key);
+}
+
+export async function renameDocument(key: string, name: string): Promise<void> {
+  const value = name.trim();
+  if (!value) return;
+  await lib().updateDocument(key, { name: value });
+  if (useApp.getState().currentKey === key) useApp.setState({ currentName: value });
+  await refreshDocuments();
+}
+
+export async function deleteDocuments(keys: readonly string[]): Promise<void> {
+  for (const key of keys) {
+    if (useApp.getState().currentKey === key) {
+      clearTimeout(saveTimer);
+      useApp.getState().loaded?.dispose();
+      useApp.setState({ currentKey: null, currentName: "", loaded: null, annotations: [], history: [], draft: null, editingId: null, selectedId: null });
+    }
+    await lib().deleteDocument(key);
+  }
+  await refreshDocuments();
+  showToast(t("deleted"));
+}
+
 export async function deletePage(pageId: string): Promise<void> {
   const { currentKey, annotations } = useApp.getState();
   if (!currentKey) return;
@@ -195,7 +265,17 @@ export async function deleteDocument(key: string): Promise<void> {
 
 /* ---------------- annotations ---------------- */
 
+let changeListener: (() => void) | null = null;
+
+/** Lets the share sync hear about local annotation edits. */
+export function onLocalAnnotationChange(listener: (() => void) | null): void {
+  changeListener = listener;
+}
+
 function scheduleSave(): void {
+  changeListener?.();
+  // Clients have no local library: their edits live on the share server.
+  if (useApp.getState().mode === "client") return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flushSave, 150);
 }
@@ -203,9 +283,34 @@ function scheduleSave(): void {
 function flushSave(): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
-  const { currentKey, annotations } = useApp.getState();
-  if (!currentKey || !library) return;
+  const { currentKey, annotations, mode } = useApp.getState();
+  if (mode === "client" || !currentKey || !library) return;
   void library.saveAnnotations(currentKey, annotations).catch((error) => console.error("Saving annotations failed", error));
+}
+
+/** Annotations that arrived from the share server: shown and saved, but not undoable. */
+export function applyRemoteAnnotations(annotations: Annotation[]): void {
+  const { editingId, draft, selectedId } = useApp.getState();
+  const ids = new Set(annotations.map((annotation) => annotation.id));
+  useApp.setState({
+    annotations,
+    // Close an editor whose annotation the other side deleted.
+    editingId: editingId && (ids.has(editingId) || draft?.id === editingId) ? editingId : null,
+    selectedId: selectedId && (ids.has(selectedId) || draft?.id === selectedId) ? selectedId : null,
+  });
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 150);
+}
+
+export function getLibrary(): Library {
+  return lib();
+}
+
+/** Name written on new annotations once a review is shared, so each side can tell who said what. */
+function currentAuthor(): string | undefined {
+  const { client, currentShare } = useApp.getState();
+  if (client) return client.name || undefined;
+  return currentShare ? preferences.get(PREF_DESIGNER_NAME) || undefined : undefined;
 }
 
 function commitAnnotations(next: Annotation[]): void {
@@ -213,9 +318,48 @@ function commitAnnotations(next: Annotation[]): void {
   scheduleSave();
 }
 
+function isVideoPage(pageId: string): boolean {
+  return useApp.getState().loaded?.pages.some((page) => page.id === pageId && page.kind === "video") ?? false;
+}
+
 export function beginDraft(pageId: string, shape: AnnotationShape): void {
-  const draft = createAnnotation({ pageId, shape });
+  // On a video page the annotation belongs to the frame on screen right now.
+  let videoTime: number | undefined;
+  if (isVideoPage(pageId) && player.active) {
+    player.pause();
+    videoTime = player.time();
+  }
+  const author = currentAuthor();
+  const draft = createAnnotation({
+    pageId,
+    shape,
+    ...(videoTime === undefined ? {} : { videoTime }),
+    ...(author ? { author } : {}),
+  });
   useApp.setState({ draft, editingId: draft.id, selectedId: draft.id });
+}
+
+/** Quick comment on the whole current video frame. */
+export function addFrameComment(text: string): void {
+  const value = text.trim();
+  const page = useApp.getState().loaded?.pages.find((item) => item.kind === "video");
+  if (!value || !page || !player.active) return;
+  player.pause();
+  const author = currentAuthor();
+  const annotation = createAnnotation({
+    pageId: page.id,
+    shape: { type: "rect", x: 0, y: 0, width: 100, height: 100 },
+    text: value,
+    videoTime: player.time(),
+    ...(author ? { author } : {}),
+  });
+  commitAnnotations([...useApp.getState().annotations, annotation]);
+  useApp.setState({ selectedId: annotation.id });
+}
+
+export function navigateVideoAnnotation(direction: "previous" | "next"): void {
+  const target = adjacentAnnotation(useApp.getState().annotations, player.time(), direction);
+  if (target) selectAnnotation(target.id, true);
 }
 
 export interface EditorValues {
@@ -269,9 +413,17 @@ export function cancelEditor(): void {
 }
 
 export function openEditor(id: string): void {
-  const { draft } = useApp.getState();
+  const { draft, annotations } = useApp.getState();
   if (draft) useApp.setState({ draft: null });
+  seekToAnnotation(annotations.find((annotation) => annotation.id === id));
   useApp.setState({ editingId: id, selectedId: id });
+}
+
+/** Timed annotations only show near their moment, so jump there first. */
+function seekToAnnotation(annotation: Annotation | undefined): void {
+  if (!annotation || !isTimed(annotation) || !player.active || !isVideoPage(annotation.pageId)) return;
+  player.pause();
+  player.seek(annotation.videoTime);
 }
 
 export function deleteAnnotation(id: string): void {
@@ -297,6 +449,19 @@ export function updateShape(id: string, shape: AnnotationShape): void {
   commitAnnotations(annotations.map((annotation) => (annotation.id === id ? touch({ ...annotation, shape }) : annotation)));
 }
 
+export function updateArrow(id: string, arrow: Annotation["arrow"] | null): void {
+  const { annotations } = useApp.getState();
+  commitAnnotations(
+    annotations.map((annotation) => {
+      if (annotation.id !== id) return annotation;
+      const next = { ...annotation };
+      if (arrow) next.arrow = arrow;
+      else delete next.arrow;
+      return touch(next);
+    }),
+  );
+}
+
 export function undo(): void {
   const { history } = useApp.getState();
   const previous = history[history.length - 1];
@@ -307,7 +472,10 @@ export function undo(): void {
 
 export function selectAnnotation(id: string | null, focus = false): void {
   useApp.setState({ selectedId: id });
-  if (id && focus) requestView("focus-annotation", id);
+  if (id && focus) {
+    seekToAnnotation(useApp.getState().annotations.find((annotation) => annotation.id === id));
+    requestView("focus-annotation", id);
+  }
 }
 
 /* ---------------- view ---------------- */

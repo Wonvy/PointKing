@@ -9,6 +9,7 @@ Language: [中文](#中文) | [English](#english)
 ```text
 apps/web        标注界面（React + Vite），浏览器和桌面端共用
 apps/desktop    Tauri 2 桌面外壳
+apps/server     分享服务器（Fastify）：链接 + 6 位访问码、文件、标注同步
 packages/annotate  标注数据模型、几何计算、旧数据转换
 packages/library   本地文件库（IndexedDB）与旧版数据迁移
 packages/viewer    PDF / 图片页面加载与渲染
@@ -21,11 +22,21 @@ packages/i18n      中英文文案
 ```bash
 npm install
 npm run dev            # 浏览器打开 http://localhost:5173
+npm run server         # 分享服务器（另开一个终端），开发时 /api 自动转到 8787
 npm test               # 单元测试
 npm run typecheck      # 类型检查
 npm run desktop:dev    # 桌面端开发模式
 npm run desktop:build  # 打包桌面端
 ```
+
+### 分享给客户（P1）
+
+设计师打开文件后点右上角“分享”，填上服务器地址、自己的称呼和有效期，就会得到一个链接和 6 位访问码，可一键复制成一段话发给客户。客户用浏览器打开链接、输入访问码和称呼后，就能看图、加标注；双方的标注约 4 秒内互相同步，卡片上会显示是谁写的。
+
+- 访问码：连续输错 5 次锁 15 分钟，累计输错 20 次冻结，同一 IP 每分钟最多试 10 次。“换一个”会让所有已进入的客户回到访问码页。
+- 链接本身不可猜（128 位随机），服务器只保存访问码和设计师令牌的哈希。
+- 正式部署：`npm run build` 后 `npm run server:start`，服务器在 8787 端口同时提供网页和接口；放到 HTTPS 反向代理或内网穿透后面即可外网访问。可用环境变量 `PORT`、`HOST`、`DATA_DIR`（默认 `apps/server/data`）、`POINTKING_SECRET`（不填会自动生成并保存在数据目录）、`MAX_UPLOAD_BYTES`。
+- 还没做：桌面端“一键外网”中转、局域网直连、手机端布局、版本管理。
 
 迁移进度见 [docs/p0-parity.md](docs/p0-parity.md)，整体方案见 [docs/pointking-2-proposal.html](docs/pointking-2-proposal.html)。
 

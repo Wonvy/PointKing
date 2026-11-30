@@ -17,6 +17,7 @@ export function CanvasHint() {
       !state.hintDismissed,
   );
   const tool = useApp((state) => state.tool);
+  const isVideo = useApp((state) => state.loaded?.pages.some((page) => page.kind === "video") ?? false);
   if (!visible) return null;
 
   return (
@@ -24,7 +25,7 @@ export function CanvasHint() {
       <span className="hint-icon" aria-hidden="true">
         <MousePointerClick size={16} />
       </span>
-      {tool === "view" ? (
+      {tool === "view" && !isVideo ? (
         <>
           <span>{t("hintView")}</span>
           <button type="button" className="btn primary sm" onClick={() => useApp.setState({ tool: "annotate" })}>
@@ -32,7 +33,7 @@ export function CanvasHint() {
           </button>
         </>
       ) : (
-        <span>{t("hintAnnotate")}</span>
+        <span>{isVideo ? t("hintVideo") : t("hintAnnotate")}</span>
       )}
       <button
         type="button"

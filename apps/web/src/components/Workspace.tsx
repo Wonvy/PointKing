@@ -10,10 +10,12 @@ import {
 } from "@pointking/annotate";
 import type { PageSource } from "@pointking/viewer";
 import { beginDraft, cancelEditor, clampZoom, setView } from "../actions";
+import { lensHide, lensHold, lensMove } from "../lens";
+import { player } from "../video";
 import { editorState } from "../editorState";
 import { PAGE_GAP, PAGE_WIDTH, showToast, t, useApp } from "../store";
 import { AnnotationLayer } from "./AnnotationLayer";
-import { EmptyState } from "./EmptyState";
+import { BoardEmpty, EmptyState } from "./EmptyState";
 import { PageView } from "./PageView";
 
 type Gesture =
@@ -25,9 +27,20 @@ type Gesture =
       rect: DOMRect;
       start: { x: number; y: number };
       shape: AnnotationShape | null;
+      video: boolean;
     };
 
 let viewportElement: HTMLDivElement | null = null;
+
+/**
+ * The viewport captures the pointer during gestures, so click and dblclick
+ * events report the viewport as their target. Look up what is really under
+ * the pointer instead.
+ */
+function elementAt(clientX: number, clientY: number): HTMLElement | null {
+  const element = document.elementFromPoint(clientX, clientY);
+  return element instanceof HTMLElement ? element : null;
+}
 
 /** Zooms around the centre of the canvas (toolbar buttons and keyboard). */
 export function zoomByStep(direction: 1 | -1): void {
@@ -57,6 +70,14 @@ export function Workspace() {
   const [creating, setCreating] = useState<{ pageId: string; shape: AnnotationShape } | null>(null);
   const [panning, setPanning] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
+  const pendingToggle = useRef<number | undefined>(undefined);
+
+  /** A single click on a video plays/pauses, unless a double-click follows. */
+  const scheduleToggle = () => {
+    window.clearTimeout(pendingToggle.current);
+    pendingToggle.current = window.setTimeout(() => player.toggle(), 220);
+  };
+  const cancelToggle = () => window.clearTimeout(pendingToggle.current);
 
   useEffect(() => {
     viewportElement = viewportRef.current;
@@ -70,6 +91,12 @@ export function Workspace() {
     const isTyping = (target: EventTarget | null) =>
       target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
     const down = (event: KeyboardEvent) => {
+      if (event.code === "Space" && !isTyping(event.target) && player.active && !useApp.getState().tour.open) {
+        // In a video, Space plays and pauses (as in the legacy app) instead of panning.
+        event.preventDefault();
+        if (!event.repeat && !useApp.getState().editingId) player.toggle();
+        return;
+      }
       if (event.code === "Space" && !isTyping(event.target)) {
         event.preventDefault();
         if (!spaceDown.current) {
@@ -214,6 +241,7 @@ export function Workspace() {
       return;
     }
     const rect = page.getBoundingClientRect();
+    lensHold(event.clientX, event.clientY, page.dataset.pageId ?? "1");
     gesture.current = {
       type: "create",
       pointerId: event.pointerId,
@@ -221,6 +249,7 @@ export function Workspace() {
       rect,
       start: toPagePoint(event.clientX, event.clientY, rect),
       shape: null,
+      video: page.dataset.media === "video",
     };
   };
 
@@ -235,7 +264,13 @@ export function Workspace() {
       return;
     }
     const point = toPagePoint(event.clientX, event.clientY, current.rect);
+    lensMove(event.clientX, event.clientY, current.pageId, current.shape !== null);
     if (!current.shape && distance(point, current.start) < DRAG_THRESHOLD) return;
+    if (!current.shape && current.video) {
+      // Freeze the frame being marked.
+      cancelToggle();
+      player.pause();
+    }
     current.shape = rectFromPoints(current.start, point);
     setCreating({ pageId: current.pageId, shape: current.shape });
   };
@@ -244,14 +279,22 @@ export function Workspace() {
     const current = gesture.current;
     if (!current || current.pointerId !== event.pointerId) return;
     gesture.current = null;
+    lensHide();
     setPanning(false);
     setCreating(null);
     if (current.type === "pan") {
-      if (!current.moved && !cancelled) useApp.setState({ selectedId: null });
+      if (!current.moved && !cancelled) {
+        useApp.setState({ selectedId: null });
+        if (elementAt(event.clientX, event.clientY)?.closest('[data-media="video"]')) scheduleToggle();
+      }
       return;
     }
     if (cancelled) return;
     const shape = current.shape;
+    if (current.video && !shape) {
+      scheduleToggle();
+      return;
+    }
     if (shape && shape.type === "rect" && shape.width >= MIN_RECT_SIZE && shape.height >= MIN_RECT_SIZE) {
       beginDraft(current.pageId, shape);
     } else {
@@ -260,11 +303,13 @@ export function Workspace() {
   };
 
   const onDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (useApp.getState().tool !== "view") return;
-    const target = event.target as HTMLElement;
-    if (target.closest(".anno-ui, .editor, .page-tools")) return;
+    const target = elementAt(event.clientX, event.clientY);
+    if (!target || target.closest(".anno-ui, .editor, .page-tools, .dock, .canvas-hint")) return;
     const page = target.closest<HTMLElement>("[data-page-id]");
     if (!page) return;
+    const isVideo = page.dataset.media === "video";
+    if (useApp.getState().tool !== "view" && !isVideo) return;
+    cancelToggle();
     const point = toPagePoint(event.clientX, event.clientY, page.getBoundingClientRect());
     beginDraft(page.dataset.pageId ?? "1", { type: "point", x: point.x, y: point.y });
   };
@@ -282,7 +327,9 @@ export function Workspace() {
       onPointerCancel={(event) => finishGesture(event, true)}
       onDoubleClick={onDoubleClick}
     >
-      {loaded ? (
+      {loaded && loaded.pages.length === 0 ? (
+        <BoardEmpty />
+      ) : loaded ? (
         <div className="surface" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
           <div ref={columnRef} className="page-column" style={{ width: PAGE_WIDTH, gap: PAGE_GAP }}>
             {loaded.pages.map((page: PageSource) => (
@@ -292,6 +339,7 @@ export function Workspace() {
                   pageHeight={(PAGE_WIDTH * page.height) / page.width}
                   zoom={zoom}
                   creatingShape={creating?.pageId === page.id ? creating.shape : null}
+                  isVideo={page.kind === "video"}
                 />
               </PageView>
             ))}

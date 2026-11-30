@@ -3,6 +3,12 @@ import { createRoot } from "react-dom/client";
 import "@pointking/ui/tokens.css";
 import "./styles.css";
 import { App } from "./App";
+import { shareIdFromLocation, watchDesignerShare } from "./share";
+import { useApp } from "./store";
+
+const shareId = shareIdFromLocation();
+if (shareId) useApp.setState({ mode: "client", ready: true });
+else watchDesignerShare();
 
 if (import.meta.env.DEV) {
   // Dev-only hook so automated checks can open files without a file dialog.
@@ -14,6 +20,6 @@ if (!root) throw new Error("Missing #root element");
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <App shareId={shareId} />
   </StrictMode>,
 );

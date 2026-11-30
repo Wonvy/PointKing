@@ -34,9 +34,23 @@ export interface DocumentRecord {
   pageCount?: number;
   /** Small JPEG data URL for the file list. */
   thumbnail?: string;
+  share?: ShareLink;
 }
 
 export type DocumentSummary = Omit<DocumentRecord, "data" | "extraPages"> & { extraPageCount: number };
+
+/** A live share of a document, as known to the designer who created it. */
+export interface ShareLink {
+  id: string;
+  /** Secret that lets this designer manage the share; never shown to clients. */
+  ownerToken: string;
+  /** Kept locally so the designer can resend it; the server only has a hash. */
+  pin: string;
+  /** Base URL of the share server, ending with "/". */
+  server: string;
+  expiresAt: number | null;
+  createdAt: number;
+}
 
 interface AnnotationRecord {
   docKey: string;
@@ -136,9 +150,10 @@ export class Library {
     return record;
   }
 
-  async updateDocument(key: string, patch: Partial<Pick<DocumentRecord, "name" | "thumbnail" | "pageCount">>) {
+  async updateDocument(key: string, patch: Partial<Pick<DocumentRecord, "name" | "thumbnail" | "pageCount" | "share">>) {
     const record = await this.requireDocument(key);
     const next = { ...record, ...patch, updatedAt: this.now() };
+    if ("share" in patch && !patch.share) delete next.share;
     await this.write(DOCUMENTS, next);
     return next;
   }

@@ -3,6 +3,7 @@ import {
   type Annotation,
   type AnnotationShape,
   type Arrow,
+  type ArrowAnchor,
   type Corner,
   type PagePoint,
   type RectShape,
@@ -15,9 +16,11 @@ import {
   toPagePoint,
 } from "@pointking/annotate";
 import { KIND_COLOR_VAR, cx } from "@pointking/ui";
-import { cancelEditor, openEditor, selectAnnotation, updateShape } from "../actions";
+import { cancelEditor, openEditor, selectAnnotation, updateArrow, updateShape } from "../actions";
 import { editorState } from "../editorState";
+import { lensHide, lensMove } from "../lens";
 import { PAGE_WIDTH, showToast, t, useApp, useT } from "../store";
+import { VISIBLE_WINDOW, isTimed, isWholeFrame } from "../video";
 import { AnnotationEditor } from "./AnnotationEditor";
 
 interface Props {
@@ -25,9 +28,13 @@ interface Props {
   pageHeight: number;
   zoom: number;
   creatingShape: AnnotationShape | null;
+  /** Video pages only show annotations near the playhead. */
+  isVideo?: boolean;
 }
 
-type DragMode = "move" | Corner;
+type DragMode = "move" | Corner | "arrow-tip" | `arrow-${ArrowAnchor}`;
+
+const ARROW_ANCHORS: ArrowAnchor[] = ["top", "right", "bottom", "left"];
 
 interface Drag {
   id: string;
@@ -39,7 +46,7 @@ interface Drag {
   moved: boolean;
 }
 
-export function AnnotationLayer({ pageId, pageHeight, zoom, creatingShape }: Props) {
+export function AnnotationLayer({ pageId, pageHeight, zoom, creatingShape, isVideo = false }: Props) {
   const annotations = useApp((state) => state.annotations);
   const draft = useApp((state) => state.draft);
   const selectedId = useApp((state) => state.selectedId);
@@ -48,13 +55,22 @@ export function AnnotationLayer({ pageId, pageHeight, zoom, creatingShape }: Pro
   const layerRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [preview, setPreview] = useState<{ id: string; shape: AnnotationShape } | null>(null);
+  const [arrowPreview, setArrowPreview] = useState<{ id: string; arrow: Arrow } | null>(null);
 
   const numbers = useMemo(() => numberAnnotations(annotations), [annotations]);
+  const videoTime = useApp((state) => (isVideo ? (state.playback?.time ?? 0) : null));
   const onPage = useMemo(() => {
-    const list = annotations.filter((annotation) => annotation.pageId === pageId);
+    const list = annotations.filter(
+      (annotation) =>
+        annotation.pageId === pageId &&
+        (videoTime === null ||
+          !isTimed(annotation) ||
+          annotation.id === editingId ||
+          Math.abs(annotation.videoTime - videoTime) <= VISIBLE_WINDOW),
+    );
     if (draft && draft.pageId === pageId) list.push(draft);
     return list;
-  }, [annotations, draft, pageId]);
+  }, [annotations, draft, pageId, videoTime, editingId]);
   const editing = onPage.find((annotation) => annotation.id === editingId) ?? null;
   const hovered = onPage.find((annotation) => annotation.id === hoverId && annotation.id !== draft?.id) ?? null;
   const inverse = 1 / zoom;
@@ -93,6 +109,11 @@ export function AnnotationLayer({ pageId, pageHeight, zoom, creatingShape }: Pro
     const point = toPagePoint(event.clientX, event.clientY, current.rect);
     if (!current.moved && distance(point, current.start) < DRAG_THRESHOLD) return;
     current.moved = true;
+    lensMove(event.clientX, event.clientY, pageId, true);
+    if (current.mode.startsWith("arrow")) {
+      setArrowPreview({ id: current.id, arrow: dragArrow(current, point, annotations) });
+      return;
+    }
     setPreview({ id: current.id, shape: dragShape(current, point) });
   };
 
@@ -100,10 +121,23 @@ export function AnnotationLayer({ pageId, pageHeight, zoom, creatingShape }: Pro
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;
     drag.current = null;
-    if (current.moved) {
-      updateShape(current.id, dragShape(current, toPagePoint(event.clientX, event.clientY, current.rect)));
+    lensHide();
+    const point = toPagePoint(event.clientX, event.clientY, current.rect);
+    if (current.moved && current.mode.startsWith("arrow")) {
+      const shape = current.shape;
+      // Dropping the tip back inside its box removes the arrow.
+      const inside =
+        shape.type === "rect" &&
+        point.x >= shape.x &&
+        point.x <= shape.x + shape.width &&
+        point.y >= shape.y &&
+        point.y <= shape.y + shape.height;
+      updateArrow(current.id, inside ? null : dragArrow(current, point, annotations));
+    } else if (current.moved) {
+      updateShape(current.id, dragShape(current, point));
     }
     setPreview(null);
+    setArrowPreview(null);
   };
 
   const dragHandlers = (annotation: Annotation, mode: DragMode) => ({
@@ -118,12 +152,13 @@ export function AnnotationLayer({ pageId, pageHeight, zoom, creatingShape }: Pro
       <svg className="anno-arrows" viewBox={`0 0 ${PAGE_WIDTH} ${pageHeight}`} preserveAspectRatio="none" aria-hidden="true">
         {onPage.map((annotation) => {
           const shape = preview?.id === annotation.id ? preview.shape : annotation.shape;
-          if (!annotation.arrow || shape.type !== "rect") return null;
+          const arrow = arrowPreview?.id === annotation.id ? arrowPreview.arrow : annotation.arrow;
+          if (!arrow || shape.type !== "rect") return null;
           return (
             <ArrowPath
               key={annotation.id}
               rect={shape}
-              arrow={annotation.arrow}
+              arrow={arrow}
               pageHeight={pageHeight}
               zoom={zoom}
               color={KIND_COLOR_VAR[annotation.kind]}
@@ -143,6 +178,7 @@ export function AnnotationLayer({ pageId, pageHeight, zoom, creatingShape }: Pro
           selectedId === annotation.id && "is-selected",
           hoverId === annotation.id && "is-hover",
           isDraft && "is-draft",
+          isWholeFrame(annotation) && "is-frame",
         );
         const style = { ["--c" as string]: KIND_COLOR_VAR[annotation.kind] } as CSSProperties;
         if (shape.type === "point") {
@@ -175,9 +211,32 @@ export function AnnotationLayer({ pageId, pageHeight, zoom, creatingShape }: Pro
               <>
                 <span className="anno-handle tl" {...dragHandlers(annotation, "top-left")} />
                 <span className="anno-handle br" {...dragHandlers(annotation, "bottom-right")} />
+                {!isWholeFrame(annotation) &&
+                  ARROW_ANCHORS.map((anchor) => (
+                    <span
+                      key={anchor}
+                      className={`anno-anchor at-${anchor}`}
+                      title={t("arrowHandle")}
+                      {...dragHandlers(annotation, `arrow-${anchor}`)}
+                    />
+                  ))}
               </>
             )}
           </div>
+        );
+      })}
+
+      {onPage.map((annotation) => {
+        const arrow = arrowPreview?.id === annotation.id ? arrowPreview.arrow : annotation.arrow;
+        if (!arrow || selectedId !== annotation.id || editingId === annotation.id) return null;
+        return (
+          <span
+            key={`tip-${annotation.id}`}
+            className="anno-ui anno-arrow-tip"
+            title={t("arrowTip")}
+            style={{ left: `${arrow.x}%`, top: `${arrow.y}%`, ["--c" as string]: KIND_COLOR_VAR[annotation.kind] } as CSSProperties}
+            {...dragHandlers(annotation, "arrow-tip")}
+          />
         );
       })}
 
@@ -206,6 +265,13 @@ export function AnnotationLayer({ pageId, pageHeight, zoom, creatingShape }: Pro
   );
 }
 
+function dragArrow(current: Drag, point: PagePoint, annotations: readonly Annotation[]): Arrow {
+  const existing = annotations.find((annotation) => annotation.id === current.id)?.arrow;
+  const anchor: ArrowAnchor =
+    current.mode === "arrow-tip" ? (existing?.anchor ?? "top") : (current.mode.slice("arrow-".length) as ArrowAnchor);
+  return { x: point.x, y: point.y, anchor, width: existing?.width ?? 0.75 };
+}
+
 function dragShape(current: Drag, point: PagePoint): AnnotationShape {
   const dx = point.x - current.start.x;
   const dy = point.y - current.start.y;
@@ -214,7 +280,8 @@ function dragShape(current: Drag, point: PagePoint): AnnotationShape {
     return { type: "point", x: clampPercent(shape.x + dx), y: clampPercent(shape.y + dy) };
   }
   if (current.mode === "move") return moveRect(shape, dx, dy);
-  return resizeRect(shape, current.mode, point);
+  if (current.mode === "top-left" || current.mode === "bottom-right") return resizeRect(shape, current.mode, point);
+  return shape;
 }
 
 /** Small read-only card shown while hovering an annotation on the page. */
@@ -303,7 +370,7 @@ function ArrowPath({
   const x2 = arrow.x * sx;
   const y2 = arrow.y * sy;
   const angle = Math.atan2(y2 - y1, x2 - x1);
-  const head = 10 / zoom;
+  const head = 13 / zoom;
   const left = { x: x2 - head * Math.cos(angle - 0.45), y: y2 - head * Math.sin(angle - 0.45) };
   const right = { x: x2 - head * Math.cos(angle + 0.45), y: y2 - head * Math.sin(angle + 0.45) };
   return (

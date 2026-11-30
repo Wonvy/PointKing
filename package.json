@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "npm run dev -w @pointking/web",
     "build": "npm run build -w @pointking/web",
-    "typecheck": "tsc -p tsconfig.json",
+    "server": "npm run dev -w @pointking/server",
+    "server:start": "npm run start -w @pointking/server",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/server/tsconfig.json",
     "test": "vitest run",
     "test:legacy": "node --test \"tests/*.test.mjs\"",
     "desktop:dev": "npm run tauri -w @pointking/desktop -- dev",
