@@ -16,9 +16,14 @@ export const PREF_CLIENT_NAME = "pointking2.clientName";
 
 let sync: ShareSync | null = null;
 
-/** The app's own base URL when it is served over HTTP (the share server serves it too). */
+/**
+ * The app's own base URL when the share server serves it over HTTP. Empty in
+ * the desktop app, whose pages come from tauri://localhost (macOS) or
+ * http://tauri.localhost (Windows) rather than from a share server.
+ */
 export function appBase(): string {
-  return /^https?:$/.test(location.protocol) ? new URL(".", document.baseURI).toString() : "";
+  const desktop = "__TAURI_INTERNALS__" in window || location.hostname === "tauri.localhost";
+  return !desktop && /^https?:$/.test(location.protocol) ? new URL(".", document.baseURI).toString() : "";
 }
 
 export function defaultServer(): string {

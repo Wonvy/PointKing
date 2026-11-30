@@ -38,6 +38,24 @@ npm run desktop:build  # 打包桌面端
 - 正式部署：`npm run build` 后 `npm run server:start`，服务器在 8787 端口同时提供网页和接口；放到 HTTPS 反向代理或内网穿透后面即可外网访问。可用环境变量 `PORT`、`HOST`、`DATA_DIR`（默认 `apps/server/data`）、`POINTKING_SECRET`（不填会自动生成并保存在数据目录）、`MAX_UPLOAD_BYTES`。
 - 还没做：桌面端“一键外网”中转、局域网直连、手机端布局、版本管理。
 
+### 安装包（GitHub Actions 自动生成）
+
+[.github/workflows/desktop.yml](.github/workflows/desktop.yml) 会在 GitHub 上打出两个安装包：macOS 通用版 `.dmg`（Apple 芯片和 Intel 都能用）和 Windows `-setup.exe`。
+
+- 发正式版：改好代码后打一个版本标签并推上去，安装包的版本号取自标签。大约十几分钟后，仓库的 Releases 里会出现一个草稿，检查后点“发布”即可。
+
+  ```bash
+  git tag v0.2.0
+  git push origin v0.2.0
+  ```
+
+- 日常构建：合并到 main、或 PR 改动了应用代码时也会自动打包，在 Actions 里对应那次运行的页面底部下载（保留 30 天）。也可以在 Actions → Desktop installers → Run workflow 手动触发（这个按钮要等工作流合并进 main 后才出现）。
+- 预填分享服务器：在仓库 Settings → Secrets and variables → Actions → Variables 里加一个 `PK_SERVER`（例如 `https://pk.yourstudio.cn/`），打出来的安装包会默认用这个地址分享。
+- 目前没有代码签名，第一次打开会被系统拦一下：
+  - macOS：双击后提示无法验证开发者，到“系统设置 → 隐私与安全性”底部点“仍要打开”。
+  - Windows：SmartScreen 提示时点“更多信息 → 仍要运行”。
+  - 想去掉这一步，需要 Apple Developer 账号（公证）和 Windows 代码签名证书，之后在工作流里加上对应的密钥即可。
+
 迁移进度见 [docs/p0-parity.md](docs/p0-parity.md)，整体方案见 [docs/pointking-2-proposal.html](docs/pointking-2-proposal.html)。
 
 ## 中文
