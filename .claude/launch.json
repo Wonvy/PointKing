@@ -4,9 +4,23 @@
     {
       "name": "pointking-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 5181,
       "autoPort": true
+    },
+    {
+      "name": "pointking-server",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "@pointking/server"
+      ],
+      "port": 8787
     }
   ]
 }

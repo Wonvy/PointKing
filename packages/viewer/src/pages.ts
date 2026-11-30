@@ -25,7 +25,14 @@ export interface PdfPage extends PageBase {
   page: PDFPageProxy;
 }
 
-export type PageSource = ImagePage | PdfPage;
+export interface VideoPage extends PageBase {
+  kind: "video";
+  url: string;
+  /** Seconds; may be refined once the full file is read. */
+  duration: number;
+}
+
+export type PageSource = ImagePage | PdfPage | VideoPage;
 
 export interface DocumentInput {
   type: string;
@@ -90,6 +97,16 @@ export async function loadDocument(input: DocumentInput): Promise<LoadedDocument
           const size = await imageSize(url);
           pages.push({ kind: "image", id: "1", ...size, url, extra: false });
         }
+      } else if (family === "video") {
+        mainPageCount = 1;
+        if (!deleted.has("1")) {
+          const url = URL.createObjectURL(new Blob([input.data], { type: input.type || "video/mp4" }));
+          urls.push(url);
+          const meta = await videoMetadata(url).catch(() => {
+            throw new UnsupportedFileError(input.type);
+          });
+          pages.push({ kind: "video", id: "1", ...meta, url, extra: false });
+        }
       } else {
         throw new UnsupportedFileError(input.type);
       }
@@ -116,6 +133,155 @@ export async function loadDocument(input: DocumentInput): Promise<LoadedDocument
       void pdf?.loadingTask.destroy();
     },
   };
+}
+
+function videoMetadata(url: string): Promise<{ width: number; height: number; duration: number }> {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.muted = true;
+    const cleanup = () => {
+      video.removeAttribute("src");
+      video.load();
+    };
+    video.onloadedmetadata = () => {
+      const result = {
+        width: video.videoWidth || 1280,
+        height: video.videoHeight || 720,
+        duration: Number.isFinite(video.duration) ? video.duration : 0,
+      };
+      cleanup();
+      resolve(result);
+    };
+    video.onerror = () => {
+      cleanup();
+      reject(new Error("Video could not be decoded"));
+    };
+    video.src = url;
+  });
+}
+
+/**
+ * Grabs one frame of a video as a JPEG data URL, optionally cropped to a
+ * region given in percent of the frame. Uses its own hidden <video> element
+ * so it never disturbs playback.
+ */
+export function captureVideoFrame(
+  url: string,
+  time: number,
+  options: { maxSize?: number; region?: { x: number; y: number; width: number; height: number } } = {},
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement("video");
+    video.preload = "auto";
+    video.muted = true;
+    video.playsInline = true;
+    const done = (value: string | Error) => {
+      video.removeAttribute("src");
+      video.load();
+      if (value instanceof Error) reject(value);
+      else resolve(value);
+    };
+    video.onloadeddata = () => {
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      video.currentTime = Math.min(Math.max(0, time), Math.max(0, duration - 0.05));
+    };
+    video.onseeked = () => {
+      try {
+        done(drawToDataUrl(video, video.videoWidth, video.videoHeight, options.maxSize ?? 240, options.region));
+      } catch (error) {
+        done(error as Error);
+      }
+    };
+    video.onerror = () => done(new Error("Video frame could not be read"));
+    video.src = url;
+  });
+}
+
+function drawToDataUrl(
+  source: CanvasImageSource,
+  sourceWidth: number,
+  sourceHeight: number,
+  maxSize: number,
+  region?: { x: number; y: number; width: number; height: number },
+): string {
+  const crop = region ?? { x: 0, y: 0, width: 100, height: 100 };
+  const sx = (crop.x / 100) * sourceWidth;
+  const sy = (crop.y / 100) * sourceHeight;
+  const sw = Math.max(1, (crop.width / 100) * sourceWidth);
+  const sh = Math.max(1, (crop.height / 100) * sourceHeight);
+  const scale = Math.min(maxSize / sw, maxSize / sh, 1);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(sw * scale));
+  canvas.height = Math.max(1, Math.round(sh * scale));
+  const context = canvas.getContext("2d");
+  if (!context) return "";
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.8);
+}
+
+/**
+ * Crops an area of a still page (image or rendered PDF canvas) to a JPEG
+ * data URL. `region` is in page percent.
+ */
+export async function captureRegion(
+  source: PageSource,
+  region: { x: number; y: number; width: number; height: number },
+  options: { maxSize?: number; pdfCanvas?: HTMLCanvasElement | null; time?: number } = {},
+): Promise<string> {
+  const maxSize = options.maxSize ?? 160;
+  if (source.kind === "video") return captureVideoFrame(source.url, options.time ?? 0, { maxSize, region });
+  if (source.kind === "image") {
+    const image = new Image();
+    image.src = source.url;
+    await image.decode();
+    return drawToDataUrl(image, image.naturalWidth, image.naturalHeight, maxSize, region);
+  }
+  const canvas = options.pdfCanvas;
+  if (canvas && canvas.width > 0) return drawToDataUrl(canvas, canvas.width, canvas.height, maxSize, region);
+  // Not on screen yet: render the page off-screen at a modest scale.
+  const viewport = source.page.getViewport({ scale: 1.5 });
+  const offscreen = document.createElement("canvas");
+  offscreen.width = Math.floor(viewport.width);
+  offscreen.height = Math.floor(viewport.height);
+  await source.page.render({ canvas: offscreen, viewport }).promise;
+  return drawToDataUrl(offscreen, offscreen.width, offscreen.height, maxSize, region);
+}
+
+/**
+ * Peak amplitudes (0–1) of a media file's audio track, in `bins` buckets
+ * across `duration` seconds. Empty when the file has no decodable audio.
+ */
+export async function audioPeaks(data: ArrayBuffer, bins: number, duration?: number): Promise<number[]> {
+  const AudioContextClass =
+    globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioContextClass) return [];
+  const context = new AudioContextClass();
+  try {
+    const buffer = await context.decodeAudioData(data.slice(0));
+    const channel = buffer.getChannelData(0);
+    const rate = buffer.sampleRate || 44100;
+    const span = Math.max(0.001, duration && duration > 0 ? duration : buffer.duration);
+    const peaks: number[] = [];
+    for (let index = 0; index < bins; index += 1) {
+      const start = Math.floor((index / bins) * span * rate);
+      const end = Math.min(channel.length, Math.floor(((index + 1) / bins) * span * rate));
+      let max = 0;
+      for (let sample = start; sample < end; sample += 1) {
+        const value = Math.abs(channel[sample] ?? 0);
+        if (value > max) max = value;
+      }
+      peaks.push(max);
+    }
+    const loudest = Math.max(0.001, ...peaks);
+    return peaks.map((value) => value / loudest);
+  } catch {
+    return [];
+  } finally {
+    void context.close?.();
+  }
 }
 
 function imageSize(url: string): Promise<{ width: number; height: number }> {
@@ -146,6 +312,16 @@ export function renderPdfPage(page: PDFPageProxy, canvas: HTMLCanvasElement, css
   return page.render({ canvas, viewport });
 }
 
+/** Renders a PDF page into a new, detached canvas. */
+export async function renderPdfToCanvas(page: PDFPageProxy, scale = 1.5): Promise<HTMLCanvasElement> {
+  const viewport = page.getViewport({ scale });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.floor(viewport.width);
+  canvas.height = Math.floor(viewport.height);
+  await page.render({ canvas, viewport }).promise;
+  return canvas;
+}
+
 /** Small JPEG preview of a page for the file list. */
 export async function createThumbnail(source: PageSource, maxSize = 240): Promise<string> {
   const scale = Math.min(maxSize / source.width, maxSize / source.height, 1);
@@ -156,6 +332,9 @@ export async function createThumbnail(source: PageSource, maxSize = 240): Promis
   if (!context) return "";
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, canvas.width, canvas.height);
+  if (source.kind === "video") {
+    return captureVideoFrame(source.url, Math.min(0.5, source.duration / 2), { maxSize });
+  }
   if (source.kind === "pdf") {
     const viewport = source.page.getViewport({ scale: canvas.width / source.width });
     await source.page.render({ canvas, viewport }).promise;
@@ -166,4 +345,16 @@ export async function createThumbnail(source: PageSource, maxSize = 240): Promis
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
   }
   return canvas.toDataURL("image/jpeg", 0.78);
+}
+
+/** "01:05.3" (or "1:02:05.3" past an hour), like the legacy player. */
+export function formatVideoTime(seconds: number): string {
+  const safe = Math.max(0, Number(seconds) || 0);
+  const total = Math.floor(safe);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const tenth = Math.floor((safe - total) * 10);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${hours ? `${hours}:${pad(minutes)}` : pad(minutes)}:${pad(secs)}.${tenth}`;
 }

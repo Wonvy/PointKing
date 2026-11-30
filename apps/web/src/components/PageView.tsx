@@ -2,6 +2,7 @@ import { type CSSProperties, memo, type ReactNode, useEffect, useRef } from "rea
 import { X } from "lucide-react";
 import { type PageSource, renderPdfPage } from "@pointking/viewer";
 import { deletePage } from "../actions";
+import { attachVideo, detachVideo } from "../video";
 import { PAGE_WIDTH, useT } from "../store";
 
 interface Props {
@@ -23,10 +24,12 @@ export const PageView = memo(function PageView({ page, zoom, pageCount, children
   const height = (PAGE_WIDTH * page.height) / page.width;
   const style = { width: PAGE_WIDTH, height, ["--inv" as string]: 1 / zoom } as CSSProperties;
   return (
-    <div className="page" data-page-id={page.id} style={style}>
+    <div className="page" data-page-id={page.id} data-media={page.kind} style={style}>
       <span className="crop" aria-hidden="true" />
       {page.kind === "image" ? (
         <img className="page-media" src={page.url} alt="" draggable={false} />
+      ) : page.kind === "video" ? (
+        <VideoMedia url={page.url} />
       ) : (
         <PdfCanvas page={page} bucket={zoomBucket(zoom)} />
       )}
@@ -55,4 +58,15 @@ function PdfCanvas({ page, bucket }: { page: Extract<PageSource, { kind: "pdf" }
     return () => task.cancel();
   }, [page, bucket]);
   return <canvas ref={canvasRef} className="page-media" />;
+}
+
+function VideoMedia({ url }: { url: string }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    attachVideo(video);
+    return () => detachVideo(video);
+  }, [url]);
+  return <video ref={videoRef} className="page-media" src={url} playsInline preload="auto" />;
 }

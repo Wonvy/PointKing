@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
-import { deleteAnnotation, initApp, openFiles, pasteImage, undo } from "./actions";
+import { appendImages, deleteAnnotation, initApp, openFiles, pasteImage, undo } from "./actions";
 import { AnnotationPanel } from "./components/AnnotationPanel";
 import { CanvasHint } from "./components/CanvasHint";
+import { Gate } from "./components/Gate";
+import { Magnifier } from "./components/Magnifier";
+import { ShareDialog } from "./components/ShareDialog";
+import { PanelEdges } from "./components/PanelEdges";
 import { Header } from "./components/Header";
 import { Onboarding } from "./components/Onboarding";
 import { Rail } from "./components/Rail";
-import { Toolbar } from "./components/Toolbar";
+import { Toolbar, toggleMagnifier } from "./components/Toolbar";
+import { VideoBar } from "./components/VideoBar";
 import { Workspace, zoomByStep } from "./components/Workspace";
 import { requestView, useApp, useT } from "./store";
 
@@ -13,16 +18,23 @@ function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 }
 
-export function App() {
+export function App({ shareId = null }: { shareId?: string | null }) {
   const t = useT();
+  const isClient = shareId !== null;
+  const entered = useApp((state) => state.client !== null);
+  const shareOpen = useApp((state) => state.shareOpen);
   const theme = useApp((state) => state.theme);
   const language = useApp((state) => state.language);
   const toast = useApp((state) => state.toast);
+  const hasVideo = useApp((state) => state.loaded?.pages.some((page) => page.kind === "video") ?? false);
+  const railWidth = useApp((state) => (state.railCollapsed || state.mode === "client" ? 0 : state.railWidth));
+  const panelWidth = useApp((state) => (state.panelCollapsed ? 0 : state.panelWidth));
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
-    void initApp();
-  }, []);
+    if (isClient) useApp.setState({ mode: "client", ready: true });
+    else void initApp();
+  }, [isClient]);
 
   useEffect(() => {
     if (theme === "system") document.documentElement.removeAttribute("data-theme");
@@ -68,6 +80,8 @@ export function App() {
         useApp.setState({ tool: "view" });
       } else if (event.key === "t" || event.key === "T") {
         useApp.setState({ tool: "annotate" });
+      } else if ((event.key === "z" || event.key === "Z") && !event.repeat) {
+        toggleMagnifier();
       } else if (event.key === "Escape") {
         useApp.setState({ selectedId: null });
       } else if ((event.key === "Delete" || event.key === "Backspace") && state.selectedId && !state.editingId) {
@@ -82,7 +96,7 @@ export function App() {
   // Paste an image anywhere outside a text field: append it as a page.
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      if (isTyping(event.target)) return;
+      if (isTyping(event.target) || useApp.getState().mode === "client") return;
       const file = [...(event.clipboardData?.files ?? [])].find((item) => item.type.startsWith("image/"));
       if (!file) return;
       event.preventDefault();
@@ -95,7 +109,8 @@ export function App() {
   // Drop files anywhere in the window.
   useEffect(() => {
     let depth = 0;
-    const hasFiles = (event: DragEvent) => [...(event.dataTransfer?.types ?? [])].includes("Files");
+    const hasFiles = (event: DragEvent) =>
+      useApp.getState().mode !== "client" && [...(event.dataTransfer?.types ?? [])].includes("Files");
     const onEnter = (event: DragEvent) => {
       if (!hasFiles(event)) return;
       depth += 1;
@@ -115,7 +130,11 @@ export function App() {
       depth = 0;
       setDragging(false);
       const files = [...(event.dataTransfer?.files ?? [])];
-      if (files.length) void openFiles(files);
+      if (!files.length) return;
+      // Like the legacy app: images dropped on the canvas join the open document.
+      const onCanvas = (event.target as HTMLElement | null)?.closest?.(".main") && useApp.getState().loaded;
+      if (onCanvas) void appendImages(files);
+      else void openFiles(files);
     };
     window.addEventListener("dragenter", onEnter);
     window.addEventListener("dragleave", onLeave);
@@ -129,18 +148,40 @@ export function App() {
     };
   }, []);
 
+  if (isClient && !entered) {
+    return (
+      <>
+        <Gate shareId={shareId} />
+        {toast && (
+          <div key={toast.nonce} className="toast" role="status">
+            {toast.text}
+          </div>
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="app">
       <Header />
-      <div className="body">
-        <Rail />
-        <main className="main">
+      <div
+        className="body"
+        style={{ gridTemplateColumns: `${railWidth}px minmax(0, 1fr) ${panelWidth}px` }}
+        data-rail={railWidth ? "open" : "closed"}
+        data-panel={panelWidth ? "open" : "closed"}
+      >
+        {!isClient && <Rail />}
+        <main className={hasVideo ? "main has-video" : "main"}>
           <Workspace />
           <CanvasHint />
           <Toolbar />
+          {hasVideo && <VideoBar />}
+          <PanelEdges />
         </main>
         <AnnotationPanel />
       </div>
+      <Magnifier />
+      {shareOpen && !isClient && <ShareDialog />}
       <Onboarding />
       {dragging && (
         <div className="drop-overlay" aria-hidden="true">

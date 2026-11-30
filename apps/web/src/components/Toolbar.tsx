@@ -1,7 +1,7 @@
-import { MapPin, Maximize, Minus, MousePointer2, Plus, Undo2 } from "lucide-react";
+import { MapPin, Maximize, Minus, MousePointer2, Plus, Search, Undo2 } from "lucide-react";
 import { cx } from "@pointking/ui";
 import { undo } from "../actions";
-import { requestView, useApp, useT } from "../store";
+import { requestView, showToast, t, useApp, useT } from "../store";
 import { zoomByStep } from "./Workspace";
 
 /** Floating tool dock at the bottom of the canvas. */
@@ -11,6 +11,8 @@ export function Toolbar() {
   const zoom = useApp((state) => state.zoom);
   const canUndo = useApp((state) => state.history.length > 0);
   const hasDocument = useApp((state) => state.loaded !== null);
+  const magnifier = useApp((state) => state.magnifier);
+  const scale = useApp((state) => state.magnifierScale);
   if (!hasDocument) return null;
 
   return (
@@ -39,6 +41,17 @@ export function Toolbar() {
           <kbd>T</kbd>
         </button>
       </div>
+      <button
+        type="button"
+        className={cx("icon-btn", "dock-magnifier", magnifier && "is-on")}
+        title={`${t("magnifier")} (Z)`}
+        aria-label={t("magnifier")}
+        aria-pressed={magnifier}
+        onClick={() => toggleMagnifier()}
+      >
+        <Search size={15} />
+        {magnifier && <em>{scale}x</em>}
+      </button>
       <span className="dock-sep" aria-hidden="true" />
       <button type="button" className="icon-btn" title={t("zoomOut")} aria-label={t("zoomOut")} onClick={() => zoomByStep(-1)}>
         <Minus size={15} />
@@ -58,4 +71,10 @@ export function Toolbar() {
       </button>
     </div>
   );
+}
+
+export function toggleMagnifier(): void {
+  const next = !useApp.getState().magnifier;
+  useApp.setState({ magnifier: next, lens: null });
+  showToast(next ? t("magnifierOn") : t("magnifierOff"));
 }

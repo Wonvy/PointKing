@@ -2,6 +2,14 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <!-- Share links live at /s/:id; point relative URLs back at the app root. -->
+    <base id="app-base" href="./" />
+    <script>
+      (function () {
+        var at = location.pathname.indexOf("/s/");
+        if (at >= 0) document.getElementById("app-base").href = location.pathname.slice(0, at + 1);
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>PointKing</title>
