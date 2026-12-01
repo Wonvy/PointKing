@@ -14,6 +14,7 @@ import { PREF_DESIGNER_NAME, maybeStartTour, preferences, requestView, showToast
 export const PREF_SERVER = "pointking2.server";
 export { PREF_DESIGNER_NAME };
 export const PREF_CLIENT_NAME = "pointking2.clientName";
+export const PREF_SHARE_REQUIRE_PIN = "pointking2.shareRequirePin";
 
 let sync: ShareSync | null = null;
 
@@ -162,6 +163,7 @@ export async function createShareForCurrent(
   expiresInDays: number | null,
   inviter: string,
   onProgress: (done: number, total: number) => void,
+  requirePin = true,
 ): Promise<ShareLink> {
   const { currentKey, annotations } = useApp.getState();
   if (!currentKey) throw new Error("No document open");
@@ -188,13 +190,14 @@ export async function createShareForCurrent(
     title: record.name,
     inviter,
     expiresInDays,
+    requirePin,
     document: { name: record.name, type: record.type, kind: record.kind, deletedPageIds: record.deletedPageIds, files },
     annotations,
   });
   const share: ShareLink = {
     id: created.id,
     ownerToken: created.ownerToken,
-    pin: created.pin,
+    pin: created.pin ?? null,
     server: clientBase,
     ...(local ? { local: true } : {}),
     expiresAt: created.expiresAt,
@@ -241,6 +244,14 @@ export async function changeShareExpiry(expiresInDays: number | null): Promise<v
   await saveShare({ ...share, expiresAt });
 }
 
+export async function setShareRequirePin(requirePin: boolean): Promise<void> {
+  const share = useApp.getState().currentShare;
+  if (!share) return;
+  const result = await api.setRequirePin(await ownerTarget(share), requirePin);
+  await saveShare({ ...share, pin: requirePin ? (result.pin ?? share.pin) : null });
+  showToast(t(requirePin ? "sharePinEnabled" : "sharePinDisabled"));
+}
+
 export async function stopSharing(): Promise<void> {
   const share = useApp.getState().currentShare;
   if (!share) return;
@@ -273,12 +284,12 @@ export function shareMessage(share: ShareLink, title: string, language: "zh" | "
         share.expiresAt,
       )
     : "";
-  return t("shareCopyText", {
-    title,
-    link: api.shareLink(share.server, share.id),
-    pin: share.pin,
-    expiry: date ? t("shareExpiryText", { date }) : "",
-  });
+  const link = api.shareLink(share.server, share.id);
+  const expiry = date ? t("shareExpiryText", { date }) : "";
+  if (share.pin) {
+    return t("shareCopyText", { title, link, pin: share.pin, expiry });
+  }
+  return t("shareCopyTextNoPin", { title, link, expiry });
 }
 
 /* ---------------- client ---------------- */
@@ -298,11 +309,15 @@ function leaveShare(): void {
     currentKey: null,
     currentName: "",
     loaded: null,
+    loading: false,
+    openProgress: null,
     annotations: [],
     history: [],
     draft: null,
+    draftExtractedText: null,
     editingId: null,
     selectedId: null,
+    activePageIndex: 0,
     waveform: null,
   });
 }
@@ -313,26 +328,77 @@ export function clientTarget(id: string): api.ShareTarget {
 
 export async function enterShare(id: string, meta: api.ShareMeta, name: string): Promise<void> {
   const target = clientTarget(id);
-  useApp.setState({ loading: true });
+  useApp.setState({ loading: true, openProgress: { stage: "connecting", ratio: null } });
   try {
     const document = await api.fetchDocument(target);
     if (document.files.some((file) => !file.uploaded)) throw new api.ApiError(409, "file_not_ready");
     const main = document.files.find((file) => file.key === "main");
+    const extraFiles = document.files.filter((file) => file.pageId !== undefined);
+    const fileProgress = new Map<string, { loaded: number; total: number }>();
+    if (main) fileProgress.set(main.key, { loaded: 0, total: main.size });
+    for (const file of extraFiles) fileProgress.set(file.key, { loaded: 0, total: file.size });
+
+    let lastProgressAt = 0;
+    const reportDownload = (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastProgressAt < 60) return;
+      lastProgressAt = now;
+      let loadedBytes = 0;
+      let totalBytes = 0;
+      let allKnown = fileProgress.size > 0;
+      for (const entry of fileProgress.values()) {
+        loadedBytes += entry.loaded;
+        if (entry.total > 0) totalBytes += entry.total;
+        else allKnown = false;
+      }
+      const ratio = allKnown && totalBytes > 0 ? Math.min(1, loadedBytes / totalBytes) : null;
+      useApp.setState({
+        openProgress: {
+          stage: "downloading",
+          ratio,
+          loadedBytes,
+          ...(allKnown && totalBytes > 0 ? { totalBytes } : {}),
+        },
+      });
+    };
+
+    const track = (key: string) => (loaded: number, total: number) => {
+      const current = fileProgress.get(key);
+      const nextTotal = total > 0 ? total : current?.total ?? 0;
+      fileProgress.set(key, { loaded, total: nextTotal });
+      reportDownload(nextTotal > 0 && loaded >= nextTotal);
+    };
+
+    if (fileProgress.size > 0) reportDownload(true);
+
     const [data, extraPages, state] = await Promise.all([
-      main ? api.fetchFile(target, main.key) : Promise.resolve(undefined),
+      main ? api.fetchFile(target, main.key, track(main.key)) : Promise.resolve(undefined),
       Promise.all(
-        document.files
-          .filter((file) => file.pageId !== undefined)
-          .map(async (file) => ({ pageId: file.pageId as string, type: file.type, data: await api.fetchFile(target, file.key) })),
+        extraFiles.map(async (file) => ({
+          pageId: file.pageId as string,
+          type: file.type,
+          data: await api.fetchFile(target, file.key, track(file.key)),
+        })),
       ),
       api.fetchAnnotations(target, 0),
     ]);
+    useApp.setState({ openProgress: { stage: "parsing", ratio: null } });
     const loaded = await loadDocument({
       type: document.type,
       name: document.name,
       ...(data ? { data } : {}),
       extraPages,
       deletedPageIds: document.deletedPageIds,
+      onProgress: (done, total) => {
+        useApp.setState({
+          openProgress: {
+            stage: "parsing",
+            ratio: total > 0 ? Math.min(1, done / total) : null,
+            donePages: done,
+            totalPages: total,
+          },
+        });
+      },
     });
     const initial = state ?? { revision: 0, annotations: [], tombstones: [] };
     useApp.getState().loaded?.dispose();
@@ -344,7 +410,9 @@ export async function enterShare(id: string, meta: api.ShareMeta, name: string):
       loaded,
       annotations: initial.annotations,
       history: [],
+      activePageIndex: 0,
       loading: false,
+      openProgress: null,
       tool: "annotate",
     });
     requestView("fit");
@@ -355,7 +423,7 @@ export async function enterShare(id: string, meta: api.ShareMeta, name: string):
       void audioPeaks(data, 720, video.duration).then((peaks) => useApp.setState({ waveform: peaks }));
     }
   } catch (error) {
-    useApp.setState({ loading: false });
+    useApp.setState({ loading: false, openProgress: null });
     throw error;
   }
 }

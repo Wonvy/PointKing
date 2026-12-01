@@ -108,10 +108,15 @@ export async function buildApp(options: AppOptions) {
     return null;
   }
 
+  function isPinRequired(record: ShareRecord): boolean {
+    return record.requirePin !== false;
+  }
+
   function requireAccess(request: FastifyRequest, record: ShareRecord): Access {
     const granted = access(request, record);
-    if (!granted) throw new HttpError(401, "pin_required");
-    return granted;
+    if (granted) return granted;
+    if (!isPinRequired(record)) return { role: "guest", name: "访客" };
+    throw new HttpError(401, "pin_required");
   }
 
   function requireOwner(request: FastifyRequest, record: ShareRecord): void {
@@ -170,7 +175,9 @@ export async function buildApp(options: AppOptions) {
     }
     if (!files.length) throw new HttpError(400, "no_files");
 
-    const pin = newPin();
+    const requirePin = body.requirePin !== false;
+    const pin = requirePin ? newPin() : null;
+    const hashed = pin ? await hashPin(pin) : { salt: "", hash: "" };
     const ownerToken = newId(32);
     const id = newId(16);
     const merged = applyChanges(
@@ -186,7 +193,8 @@ export async function buildApp(options: AppOptions) {
       createdAt: now(),
       // Missing = the default 7 days; null = never expires ("?? 7" used to turn never into 7 days).
       expiresAt: expiryFrom("expiresInDays" in body ? body.expiresInDays : 7),
-      pin: { ...(await hashPin(pin)), version: 1 },
+      requirePin,
+      pin: { ...hashed, version: 1 },
       attempts: { consecutive: 0, lockedUntil: 0, total: 0, frozen: false },
       document: {
         name: text(documentInput.name, 240) || "document",
@@ -203,7 +211,7 @@ export async function buildApp(options: AppOptions) {
       access: [],
     };
     await store.create(record);
-    return reply.code(201).send({ id, ownerToken, pin, expiresAt: record.expiresAt });
+    return reply.code(201).send({ id, ownerToken, pin, requirePin, expiresAt: record.expiresAt });
   });
 
   app.put("/api/shares/:id/files/:key", async (request, reply) => {
@@ -247,21 +255,50 @@ export async function buildApp(options: AppOptions) {
     const hashed = await hashPin(pin);
     await store.update(id, (record) => {
       // A new code signs everybody out and lifts any lock or freeze.
+      record.requirePin = true;
       record.pin = { ...hashed, version: record.pin.version + 1 };
       record.attempts = { consecutive: 0, lockedUntil: 0, total: 0, frozen: false };
     });
-    return { pin };
+    return { pin, requirePin: true };
   });
 
   app.patch("/api/shares/:id", async (request) => {
     const { id } = request.params as { id: string };
-    requireOwner(request, await load(id));
+    const existing = await load(id);
+    requireOwner(request, existing);
     const body = (request.body ?? {}) as Record<string, unknown>;
-    const expiresAt = expiryFrom(body.expiresInDays);
-    await store.update(id, (record) => {
-      record.expiresAt = expiresAt;
+    const hasExpiry = "expiresInDays" in body;
+    const expiresAt = hasExpiry ? expiryFrom(body.expiresInDays) : undefined;
+    const hasRequirePin = "requirePin" in body;
+    if (hasRequirePin && typeof body.requirePin !== "boolean") {
+      throw new HttpError(400, "invalid_request");
+    }
+    const nextRequirePin = hasRequirePin ? (body.requirePin as boolean) : undefined;
+    let changedPin: string | null | undefined;
+    let nextHashedPin: { salt: string; hash: string } | undefined;
+    if (nextRequirePin === false && isPinRequired(existing)) {
+      changedPin = null;
+    } else if (nextRequirePin === true && (!isPinRequired(existing) || !existing.pin.hash)) {
+      changedPin = newPin();
+      nextHashedPin = await hashPin(changedPin);
+    }
+    const updated = await store.update(id, (record) => {
+      if (hasExpiry) record.expiresAt = expiresAt ?? null;
+      if (nextRequirePin === false && isPinRequired(record)) {
+        record.requirePin = false;
+        record.pin = { salt: "", hash: "", version: record.pin.version + 1 };
+        record.attempts = { consecutive: 0, lockedUntil: 0, total: 0, frozen: false };
+      } else if (nextRequirePin === true && (!isPinRequired(record) || !record.pin.hash)) {
+        record.requirePin = true;
+        record.pin = { ...nextHashedPin!, version: record.pin.version + 1 };
+        record.attempts = { consecutive: 0, lockedUntil: 0, total: 0, frozen: false };
+      }
+      return { expiresAt: record.expiresAt, requirePin: isPinRequired(record) };
     });
-    return { expiresAt };
+    return {
+      ...updated,
+      ...(changedPin !== undefined ? { pin: changedPin } : {}),
+    };
   });
 
   app.delete("/api/shares/:id", async (request) => {
@@ -286,14 +323,16 @@ export async function buildApp(options: AppOptions) {
     const { id } = request.params as { id: string };
     const record = await load(id);
     const granted = access(request, record);
+    const requirePin = isPinRequired(record);
     return {
       id,
       title: record.title,
       inviter: record.inviter,
       expiresAt: record.expiresAt,
+      requirePin,
       frozen: record.attempts.frozen,
       lockedUntil: record.attempts.lockedUntil > now() ? record.attempts.lockedUntil : 0,
-      access: granted ? granted.role : "pin",
+      access: granted ? granted.role : requirePin ? "pin" : "open",
       name: granted?.role === "guest" ? granted.name : undefined,
     };
   });
@@ -302,30 +341,32 @@ export async function buildApp(options: AppOptions) {
     const { id } = request.params as { id: string };
     const record = await load(id);
     const body = (request.body ?? {}) as Record<string, unknown>;
-    if (record.attempts.frozen) throw new HttpError(423, "frozen");
-    if (record.attempts.lockedUntil > now()) throw new HttpError(423, "locked", { lockedUntil: record.attempts.lockedUntil });
     const ip = request.ip || "unknown";
-    const allowed = ipAllowed(ip);
-    if (!allowed.ok) throw new HttpError(429, "too_many_attempts", { retryAfter: allowed.retryAfter });
-    if (!isPin(body.pin)) throw new HttpError(400, "invalid_pin_format");
+    if (isPinRequired(record)) {
+      if (record.attempts.frozen) throw new HttpError(423, "frozen");
+      if (record.attempts.lockedUntil > now()) throw new HttpError(423, "locked", { lockedUntil: record.attempts.lockedUntil });
+      const allowed = ipAllowed(ip);
+      if (!allowed.ok) throw new HttpError(429, "too_many_attempts", { retryAfter: allowed.retryAfter });
+      if (!isPin(body.pin)) throw new HttpError(400, "invalid_pin_format");
 
-    const ok = await verifyPin(body.pin, record.pin.salt, record.pin.hash);
-    if (!ok) {
-      const attempts = await store.update(id, (current) => {
-        const next = current.attempts;
-        next.consecutive += 1;
-        next.total += 1;
-        if (next.total >= FREEZE_AFTER) {
-          next.frozen = true;
-        } else if (next.consecutive >= LOCK_AFTER) {
-          next.lockedUntil = now() + LOCK_MS;
-          next.consecutive = 0;
-        }
-        return { ...next };
-      });
-      if (attempts.frozen) throw new HttpError(423, "frozen");
-      if (attempts.lockedUntil > now()) throw new HttpError(423, "locked", { lockedUntil: attempts.lockedUntil });
-      throw new HttpError(401, "wrong_pin", { remaining: LOCK_AFTER - attempts.consecutive });
+      const ok = await verifyPin(body.pin, record.pin.salt, record.pin.hash);
+      if (!ok) {
+        const attempts = await store.update(id, (current) => {
+          const next = current.attempts;
+          next.consecutive += 1;
+          next.total += 1;
+          if (next.total >= FREEZE_AFTER) {
+            next.frozen = true;
+          } else if (next.consecutive >= LOCK_AFTER) {
+            next.lockedUntil = now() + LOCK_MS;
+            next.consecutive = 0;
+          }
+          return { ...next };
+        });
+        if (attempts.frozen) throw new HttpError(423, "frozen");
+        if (attempts.lockedUntil > now()) throw new HttpError(423, "locked", { lockedUntil: attempts.lockedUntil });
+        throw new HttpError(401, "wrong_pin", { remaining: LOCK_AFTER - attempts.consecutive });
+      }
     }
 
     const name = text(body.name, 30) || "访客";

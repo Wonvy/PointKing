@@ -197,4 +197,92 @@ describe("share server", () => {
     expect(removed.statusCode).toBe(200);
     expect((await app.inject({ url: `/api/shares/${share.id}` })).statusCode).toBe(404);
   });
+
+  it("supports passwordless shares and toggling access code requirement", async () => {
+    const { app, clock } = await setup();
+    const share = (await createShare(app, { requirePin: false, expiresInDays: 7 })) as unknown as {
+      id: string;
+      ownerToken: string;
+      pin: string | null;
+      requirePin: boolean;
+      expiresAt: number | null;
+    };
+    expect(share.pin).toBeNull();
+    expect(share.requirePin).toBe(false);
+
+    const upload = await app.inject({
+      method: "PUT",
+      url: `/api/shares/${share.id}/files/main`,
+      headers: { ...owner(share.ownerToken), "content-type": "application/octet-stream" },
+      payload: Buffer.from([9, 8, 7]),
+    });
+    expect(upload.statusCode).toBe(201);
+
+    const meta = await app.inject({ url: `/api/shares/${share.id}` });
+    expect(meta.json()).toMatchObject({ access: "open", requirePin: false });
+
+    // Content and annotations are directly accessible without a cookie.
+    expect((await app.inject({ url: `/api/shares/${share.id}/document` })).statusCode).toBe(200);
+    expect([...(await app.inject({ url: `/api/shares/${share.id}/files/main` })).rawPayload]).toEqual([9, 8, 7]);
+    const note = createAnnotation({ id: "open-1", pageId: "1", shape: { type: "point", x: 2, y: 2 }, text: "直接标注", now: 5 });
+    const posted = await app.inject({
+      method: "POST",
+      url: `/api/shares/${share.id}/annotations`,
+      payload: { upserts: [note], deletes: [] },
+    });
+    expect(posted.statusCode).toBe(200);
+    expect(posted.json().annotations.find((item: { id: string }) => item.id === "open-1").author).toBe("访客");
+
+    // Unlock without a PIN still records the visitor name and sets a guest cookie.
+    const unlocked = await unlock(app, share.id, "");
+    expect(unlocked.statusCode).toBe(200);
+    const cookies = guestCookie(unlocked);
+    expect((await app.inject({ url: `/api/shares/${share.id}`, cookies })).json()).toMatchObject({
+      access: "guest",
+      name: "林经理",
+      requirePin: false,
+    });
+
+    // Turning on requirePin preserves expiry, creates a 6-digit PIN, and invalidates old guest cookies.
+    const enabled = await app.inject({
+      method: "PATCH",
+      url: `/api/shares/${share.id}`,
+      headers: owner(share.ownerToken),
+      payload: { requirePin: true },
+    });
+    expect(enabled.statusCode).toBe(200);
+    const enabledBody = enabled.json();
+    expect(enabledBody.requirePin).toBe(true);
+    expect(enabledBody.pin).toMatch(/^\d{6}$/);
+    expect(enabledBody.expiresAt).toBe(clock.now + 7 * 24 * 60 * 60 * 1000);
+    expect((await app.inject({ url: `/api/shares/${share.id}/document`, cookies })).statusCode).toBe(401);
+    expect((await app.inject({ url: `/api/shares/${share.id}` })).json()).toMatchObject({ access: "pin", requirePin: true });
+
+    // Lock the share via wrong PINs, then turn off requirePin to lift lock and allow direct access again.
+    const bad = wrongPin(enabledBody.pin);
+    for (let index = 0; index < LOCK_AFTER; index += 1) {
+      await unlock(app, share.id, bad, `10.8.0.${index}`);
+    }
+    expect((await unlock(app, share.id, enabledBody.pin, "10.8.1.1")).statusCode).toBe(423);
+
+    const disabled = await app.inject({
+      method: "PATCH",
+      url: `/api/shares/${share.id}`,
+      headers: owner(share.ownerToken),
+      payload: { requirePin: false },
+    });
+    expect(disabled.statusCode).toBe(200);
+    expect(disabled.json()).toMatchObject({ requirePin: false, pin: null, expiresAt: clock.now + 7 * 24 * 60 * 60 * 1000 });
+    expect((await app.inject({ url: `/api/shares/${share.id}/document` })).statusCode).toBe(200);
+
+    // Updating only expiresInDays preserves requirePin: false.
+    const extended = await app.inject({
+      method: "PATCH",
+      url: `/api/shares/${share.id}`,
+      headers: owner(share.ownerToken),
+      payload: { expiresInDays: 30 },
+    });
+    expect(extended.statusCode).toBe(200);
+    expect(extended.json()).toMatchObject({ requirePin: false, expiresAt: clock.now + 30 * 24 * 60 * 60 * 1000 });
+  });
 });

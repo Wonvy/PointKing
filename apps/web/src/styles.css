@@ -615,6 +615,128 @@ kbd {
 .anno-layer {
   position: absolute;
   inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.anno-layer .anno-ui,
+.anno-layer .editor {
+  pointer-events: auto;
+}
+
+/* Transparent PDF text layer for View-mode selection and copy. */
+
+.pdf-text-layer {
+  color-scheme: only light;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: clip;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  pointer-events: none;
+  user-select: none;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.pdf-text-layer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  transform-origin: 0% 0%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pdf-text-layer > :not(.markedContent),
+.pdf-text-layer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.pdf-text-layer .markedContent {
+  display: contents;
+}
+
+.viewport.is-hand:not(.is-space):not(.is-panning) .pdf-text-layer span:not([role="img"]) {
+  pointer-events: auto;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pdf-text-layer ::selection {
+  background: color-mix(in srgb, var(--suggest) 28%, transparent);
+  color: transparent;
+}
+
+.pdf-text-layer br::selection {
+  background: transparent;
+}
+
+.text-menu {
+  position: absolute;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+  pointer-events: auto;
+  transform: translate(-50%, calc(-100% - 8px)) scale(var(--inv));
+  transform-origin: 50% 100%;
+  animation: pop-in 0.14s ease-out;
+}
+
+.text-menu.is-below {
+  transform: translate(-50%, 8px) scale(var(--inv));
+  transform-origin: 50% 0%;
+}
+
+.text-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.text-menu-btn:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.text-menu-btn i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.text-menu-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background: var(--line);
 }
 
 .anno-arrows {
@@ -648,8 +770,17 @@ kbd {
   border-style: dashed;
 }
 
+.anno-rect.is-draft {
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+}
+
 .anno-rect.is-creating {
-  --c: var(--ink);
+  --c: var(--brand);
+  border-width: calc(2.5px * var(--inv));
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+  box-shadow:
+    0 0 0 calc(1.5px * var(--inv)) rgba(255, 255, 255, 0.9),
+    0 0 0 calc(3px * var(--inv)) rgba(20, 22, 27, 0.28);
   pointer-events: none;
 }
 
@@ -915,6 +1046,41 @@ kbd {
   font-size: 12px;
 }
 
+.extracted-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--edit) 30%, var(--line));
+  background: color-mix(in srgb, var(--edit) 7%, var(--surface-2));
+  color: var(--ink-2);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.extracted-pill:hover {
+  border-color: var(--edit);
+  background: color-mix(in srgb, var(--edit) 12%, var(--surface-2));
+}
+
+.extracted-pill span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.extracted-pill b {
+  flex: none;
+  color: var(--edit);
+  font-weight: 600;
+}
+
 .edit-row {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -1089,6 +1255,129 @@ kbd {
   font: 500 12px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
+}
+
+.dock-layout {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.dock-layout button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.dock-layout button:hover {
+  color: var(--ink);
+}
+
+.dock-layout button.is-on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-s);
+}
+
+.dock-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.dock-page {
+  min-width: 44px;
+  padding: 0 3px;
+  text-align: center;
+  font: 500 12px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.page-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 19;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-s);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s;
+}
+
+.page-nav.is-prev {
+  left: 16px;
+}
+
+.page-nav.is-next {
+  right: 16px;
+}
+
+.page-nav:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.page-nav:disabled {
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.canvas-shortcuts {
+  position: absolute;
+  top: 14px;
+  right: 46px;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11.5px;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.canvas-shortcuts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 760px) {
+  .dock-layout button span {
+    display: none;
+  }
+  .canvas-shortcuts {
+    display: none;
+  }
 }
 
 /* ---------- canvas hint ---------- */
@@ -3273,6 +3562,44 @@ kbd {
 
 .gate-submit {
   width: 100%;
+}
+
+.gate-progress {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.gate-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.gate-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--grad);
+  transition: width 0.2s ease;
+}
+
+.gate-bar i.is-indeterminate {
+  width: 40%;
+  animation: gate-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes gate-indeterminate {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
 }
 
 @media (max-width: 400px) {

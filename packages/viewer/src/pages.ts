@@ -40,6 +40,7 @@ export interface DocumentInput {
   data?: ArrayBuffer;
   extraPages: { pageId: string; type: string; data: ArrayBuffer }[];
   deletedPageIds: string[];
+  onProgress?: (done: number, total: number) => void;
 }
 
 export interface LoadedDocument {
@@ -75,6 +76,8 @@ export async function loadDocument(input: DocumentInput): Promise<LoadedDocument
   const deleted = new Set(input.deletedPageIds.map(String));
   const pages: PageSource[] = [];
   let mainPageCount = 0;
+  let totalPages = input.extraPages.length;
+  let donePages = 0;
 
   try {
     if (input.data) {
@@ -83,22 +86,36 @@ export async function loadDocument(input: DocumentInput): Promise<LoadedDocument
         // pdf.js transfers the buffer to its worker, so hand it a copy.
         pdf = await pdfjs.getDocument({ data: new Uint8Array(input.data.slice(0)) }).promise;
         mainPageCount = pdf.numPages;
+        let pdfPagesToLoad = 0;
+        for (let number = 1; number <= pdf.numPages; number += 1) {
+          if (!deleted.has(String(number))) pdfPagesToLoad += 1;
+        }
+        totalPages = pdfPagesToLoad + input.extraPages.length;
+        if (totalPages > 0) input.onProgress?.(0, totalPages);
         for (let number = 1; number <= pdf.numPages; number += 1) {
           if (deleted.has(String(number))) continue;
           const page = await pdf.getPage(number);
           const viewport = page.getViewport({ scale: 1 });
           pages.push({ kind: "pdf", id: String(number), width: viewport.width, height: viewport.height, page, extra: false });
+          donePages += 1;
+          input.onProgress?.(donePages, totalPages);
         }
       } else if (family === "image") {
         mainPageCount = 1;
+        totalPages = (deleted.has("1") ? 0 : 1) + input.extraPages.length;
+        if (totalPages > 0) input.onProgress?.(0, totalPages);
         if (!deleted.has("1")) {
           const url = URL.createObjectURL(new Blob([input.data], { type: input.type || "image/png" }));
           urls.push(url);
           const size = await imageSize(url);
           pages.push({ kind: "image", id: "1", ...size, url, extra: false });
+          donePages += 1;
+          input.onProgress?.(donePages, totalPages);
         }
       } else if (family === "video") {
         mainPageCount = 1;
+        totalPages = (deleted.has("1") ? 0 : 1) + input.extraPages.length;
+        if (totalPages > 0) input.onProgress?.(0, totalPages);
         if (!deleted.has("1")) {
           const url = URL.createObjectURL(new Blob([input.data], { type: input.type || "video/mp4" }));
           urls.push(url);
@@ -106,10 +123,14 @@ export async function loadDocument(input: DocumentInput): Promise<LoadedDocument
             throw new UnsupportedFileError(input.type);
           });
           pages.push({ kind: "video", id: "1", ...meta, url, extra: false });
+          donePages += 1;
+          input.onProgress?.(donePages, totalPages);
         }
       } else {
         throw new UnsupportedFileError(input.type);
       }
+    } else if (totalPages > 0) {
+      input.onProgress?.(0, totalPages);
     }
 
     for (const extra of input.extraPages) {
@@ -117,6 +138,8 @@ export async function loadDocument(input: DocumentInput): Promise<LoadedDocument
       urls.push(url);
       const size = await imageSize(url);
       pages.push({ kind: "image", id: String(extra.pageId), ...size, url, extra: true });
+      donePages += 1;
+      input.onProgress?.(donePages, totalPages);
     }
   } catch (error) {
     urls.forEach((url) => URL.revokeObjectURL(url));

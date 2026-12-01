@@ -17,6 +17,7 @@ import {
   loadDocument,
 } from "@pointking/viewer";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import { editorState } from "./editorState";
 import {
   MAX_ZOOM,
   MIN_ZOOM,
@@ -86,6 +87,7 @@ export async function openDocument(key: string): Promise<void> {
   useApp.setState({
     loading: true,
     draft: null,
+    draftExtractedText: null,
     editingId: null,
     selectedId: null,
     hoverId: null,
@@ -116,6 +118,7 @@ export async function openDocument(key: string): Promise<void> {
       loaded,
       annotations,
       history: [],
+      activePageIndex: 0,
       loading: false,
     });
     preferences.set(PREF_LAST_DOCUMENT, key);
@@ -157,7 +160,10 @@ async function reloadCurrent(): Promise<void> {
     deletedPageIds: record.deletedPageIds,
   });
   useApp.getState().loaded?.dispose();
-  useApp.setState({ loaded });
+  useApp.setState((state) => ({
+    loaded,
+    activePageIndex: Math.min(state.activePageIndex, Math.max(0, loaded.pages.length - 1)),
+  }));
   const firstPage = loaded.pages[0];
   const thumbnail = !record.thumbnail && firstPage ? await createThumbnail(firstPage).catch(() => "") : undefined;
   await lib().updateDocument(currentKey, { pageCount: loaded.pages.length, ...(thumbnail ? { thumbnail } : {}) });
@@ -169,7 +175,9 @@ export async function pasteImage(file: File): Promise<void> {
   if (state.currentKey && state.loaded) {
     const page = await lib().appendPage(state.currentKey, file, state.loaded.mainPageCount + 1);
     await reloadCurrent();
-    requestView("focus-page", page.pageId);
+    const index = useApp.getState().loaded?.pages.findIndex((item) => item.id === page.pageId) ?? -1;
+    if (index >= 0) goToPage(index);
+    else requestView("focus-page", page.pageId);
   } else {
     const board = await lib().addBoard(t("pastedBoard"));
     await lib().appendPage(board.key, file, 1);
@@ -322,7 +330,13 @@ function isVideoPage(pageId: string): boolean {
   return useApp.getState().loaded?.pages.some((page) => page.id === pageId && page.kind === "video") ?? false;
 }
 
-export function beginDraft(pageId: string, shape: AnnotationShape): void {
+export interface BeginDraftOptions {
+  kind?: AnnotationKind;
+  edit?: TextEdit;
+  extractedText?: string;
+}
+
+export function beginDraft(pageId: string, shape: AnnotationShape, options: BeginDraftOptions = {}): Annotation {
   // On a video page the annotation belongs to the frame on screen right now.
   let videoTime: number | undefined;
   if (isVideoPage(pageId) && player.active) {
@@ -333,10 +347,24 @@ export function beginDraft(pageId: string, shape: AnnotationShape): void {
   const draft = createAnnotation({
     pageId,
     shape,
+    ...(options.kind ? { kind: options.kind } : {}),
+    ...(options.edit ? { edit: options.edit } : {}),
     ...(videoTime === undefined ? {} : { videoTime }),
     ...(author ? { author } : {}),
   });
-  useApp.setState({ draft, editingId: draft.id, selectedId: draft.id });
+  useApp.setState({
+    draft,
+    draftExtractedText: options.extractedText?.trim() || null,
+    editingId: draft.id,
+    selectedId: draft.id,
+  });
+  return draft;
+}
+
+export function setDraftExtractedText(draftId: string, text: string): void {
+  const cleaned = text.trim();
+  if (!cleaned || useApp.getState().draft?.id !== draftId) return;
+  useApp.setState({ draftExtractedText: cleaned });
 }
 
 /** Quick comment on the whole current video frame. */
@@ -385,7 +413,7 @@ export function submitEditor(values: EditorValues): void {
 
   if (draft && draft.id === editingId) {
     const next = apply(draft);
-    useApp.setState({ draft: null, editingId: null });
+    useApp.setState({ draft: null, draftExtractedText: null, editingId: null });
     if (isCommittable(next)) {
       commitAnnotations([...annotations, next]);
       useApp.setState({ selectedId: next.id });
@@ -406,16 +434,23 @@ export function submitEditor(values: EditorValues): void {
 export function cancelEditor(): void {
   const { draft, editingId } = useApp.getState();
   if (draft && draft.id === editingId) {
-    useApp.setState({ draft: null, editingId: null, selectedId: null });
+    useApp.setState({ draft: null, draftExtractedText: null, editingId: null, selectedId: null });
   } else {
     useApp.setState({ editingId: null });
   }
 }
 
 export function openEditor(id: string): void {
-  const { draft, annotations } = useApp.getState();
-  if (draft) useApp.setState({ draft: null });
-  seekToAnnotation(annotations.find((annotation) => annotation.id === id));
+  const { draft, annotations, loaded, pageLayout, activePageIndex } = useApp.getState();
+  if (draft) useApp.setState({ draft: null, draftExtractedText: null });
+  const target = annotations.find((annotation) => annotation.id === id);
+  seekToAnnotation(target);
+  if (target && pageLayout === "single" && loaded) {
+    const pageIndex = loaded.pages.findIndex((page) => page.id === target.pageId);
+    if (pageIndex >= 0 && pageIndex !== activePageIndex) {
+      useApp.setState({ activePageIndex: pageIndex });
+    }
+  }
   useApp.setState({ editingId: id, selectedId: id });
 }
 
@@ -466,19 +501,49 @@ export function undo(): void {
   const { history } = useApp.getState();
   const previous = history[history.length - 1];
   if (!previous) return;
-  useApp.setState({ annotations: previous, history: history.slice(0, -1), draft: null, editingId: null });
+  useApp.setState({ annotations: previous, history: history.slice(0, -1), draft: null, draftExtractedText: null, editingId: null });
   scheduleSave();
 }
 
 export function selectAnnotation(id: string | null, focus = false): void {
   useApp.setState({ selectedId: id });
   if (id && focus) {
-    seekToAnnotation(useApp.getState().annotations.find((annotation) => annotation.id === id));
+    const { annotations, loaded, pageLayout, activePageIndex } = useApp.getState();
+    const target = annotations.find((annotation) => annotation.id === id);
+    seekToAnnotation(target);
+    if (target && pageLayout === "single" && loaded) {
+      const pageIndex = loaded.pages.findIndex((page) => page.id === target.pageId);
+      if (pageIndex >= 0 && pageIndex !== activePageIndex) {
+        useApp.setState({ activePageIndex: pageIndex });
+      }
+    }
     requestView("focus-annotation", id);
   }
 }
 
 /* ---------------- view ---------------- */
+
+export function goToPage(index: number): void {
+  const { loaded, activePageIndex, pageLayout, editingId } = useApp.getState();
+  if (!loaded || loaded.pages.length === 0) return;
+  const next = Math.min(loaded.pages.length - 1, Math.max(0, index));
+  if (next === activePageIndex && pageLayout === "single") return;
+  if (editingId) {
+    if (editorState.dirty) {
+      showToast(t("editorHint"));
+      editorState.flash?.();
+      return;
+    }
+    cancelEditor();
+  }
+  useApp.setState({ activePageIndex: next });
+  if (pageLayout === "single") requestView("fit");
+  else requestView("focus-page", loaded.pages[next]!.id);
+}
+
+export function stepPage(delta: -1 | 1): void {
+  goToPage(useApp.getState().activePageIndex + delta);
+}
 
 export function clampZoom(zoom: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));

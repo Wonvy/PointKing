@@ -290,3 +290,61 @@ async fn serves_the_review_page_and_cors() {
     assert_eq!(preflight.headers.get("access-control-allow-origin").unwrap(), "*");
     assert_eq!(preflight.headers.get("access-control-allow-private-network").unwrap(), "true");
 }
+
+#[tokio::test]
+async fn passwordless_shares_and_toggling_pin() {
+    let app = harness();
+    let created = app
+        .json(
+            "POST",
+            "/api/shares",
+            &[],
+            json!({
+                "title": "OpenPoster",
+                "inviter": "Alex",
+                "requirePin": false,
+                "expiresInDays": 7,
+                "document": { "name": "poster.png", "type": "image/png", "kind": "file", "deletedPageIds": [], "files": [{ "key": "main", "name": "poster.png", "type": "image/png", "size": 3 }] },
+                "annotations": []
+            }),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    assert!(created.body["pin"].is_null());
+    assert_eq!(created.body["requirePin"], false);
+
+    let id = created.body["id"].as_str().unwrap().to_owned();
+    let owner = format!("Bearer {}", created.body["ownerToken"].as_str().unwrap());
+    let upload = app.call("PUT", &format!("/api/shares/{id}/files/main"), &[("authorization", &owner)], Body::from("abc")).await;
+    assert_eq!(upload.status, StatusCode::CREATED);
+
+    let meta = app.call("GET", &format!("/api/shares/{id}"), &[], Body::empty()).await;
+    assert_eq!((meta.body["access"].clone(), meta.body["requirePin"].clone()), (json!("open"), json!(false)));
+    assert_eq!(app.call("GET", &format!("/api/shares/{id}/document"), &[], Body::empty()).await.status, StatusCode::OK);
+    assert_eq!(app.call("GET", &format!("/api/shares/{id}/files/main"), &[], Body::empty()).await.raw, b"abc");
+
+    let unlocked = app.unlock(&id, "", "1.2.3.4").await;
+    assert_eq!(unlocked.status, StatusCode::OK);
+    let cookie = guest_cookie(&unlocked);
+    let guest_meta = app.call("GET", &format!("/api/shares/{id}"), &[("cookie", &cookie)], Body::empty()).await;
+    assert_eq!((guest_meta.body["access"].clone(), guest_meta.body["name"].clone()), (json!("guest"), json!("Emma")));
+
+    let enabled = app.json("PATCH", &format!("/api/shares/{id}"), &[("authorization", &owner)], json!({ "requirePin": true })).await;
+    assert_eq!(enabled.status, StatusCode::OK);
+    assert_eq!(enabled.body["requirePin"], true);
+    assert_eq!(enabled.body["expiresAt"].as_f64().unwrap(), START + 7.0 * DAY);
+    let pin = enabled.body["pin"].as_str().unwrap().to_owned();
+    assert!(is_pin(&pin));
+    assert_eq!(app.call("GET", &format!("/api/shares/{id}/document"), &[("cookie", &cookie)], Body::empty()).await.status, StatusCode::UNAUTHORIZED);
+
+    let disabled = app.json("PATCH", &format!("/api/shares/{id}"), &[("authorization", &owner)], json!({ "requirePin": false })).await;
+    assert_eq!(disabled.status, StatusCode::OK);
+    assert_eq!((disabled.body["requirePin"].clone(), disabled.body["pin"].clone()), (json!(false), Value::Null));
+    assert_eq!(disabled.body["expiresAt"].as_f64().unwrap(), START + 7.0 * DAY);
+    assert_eq!(app.call("GET", &format!("/api/shares/{id}/document"), &[], Body::empty()).await.status, StatusCode::OK);
+
+    let extended = app.json("PATCH", &format!("/api/shares/{id}"), &[("authorization", &owner)], json!({ "expiresInDays": 30 })).await;
+    assert_eq!(extended.status, StatusCode::OK);
+    assert_eq!(extended.body["requirePin"], false);
+    assert_eq!(extended.body["expiresAt"].as_f64().unwrap(), START + 30.0 * DAY);
+}

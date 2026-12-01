@@ -62,6 +62,10 @@ pub struct DocumentRecord {
     pub files: Vec<StoredFile>,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShareRecord {
@@ -73,6 +77,8 @@ pub struct ShareRecord {
     pub created_at: f64,
     /// None = never expires.
     pub expires_at: Option<f64>,
+    #[serde(default = "default_true")]
+    pub require_pin: bool,
     pub pin: PinRecord,
     pub attempts: Attempts,
     pub document: DocumentRecord,

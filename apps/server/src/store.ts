@@ -33,6 +33,8 @@ export interface ShareRecord {
   createdAt: number;
   /** null = no expiry. */
   expiresAt: number | null;
+  /** Missing/true = 6-digit access code required; false = open link without PIN. */
+  requirePin?: boolean;
   pin: { salt: string; hash: string; version: number };
   attempts: { consecutive: number; lockedUntil: number; total: number; frozen: boolean };
   document: { name: string; type: string; kind: "file" | "board"; deletedPageIds: string[]; files: StoredFile[] };

@@ -4,7 +4,7 @@ import { ANNOTATION_KINDS, type Annotation, type AnnotationKind } from "@pointki
 import { KIND_COLOR_VAR, cx } from "@pointking/ui";
 import { cancelEditor, deleteAnnotation, submitEditor } from "../actions";
 import { editorState } from "../editorState";
-import { useT } from "../store";
+import { useApp, useT } from "../store";
 
 interface Props {
   annotation: Annotation;
@@ -13,6 +13,7 @@ interface Props {
 
 export function AnnotationEditor({ annotation, isNew }: Props) {
   const t = useT();
+  const extractedText = useApp((state) => (isNew ? state.draftExtractedText : null));
   const [kind, setKind] = useState<AnnotationKind>(annotation.kind);
   const [text, setText] = useState(annotation.text);
   const [from, setFrom] = useState(annotation.edit?.from ?? "");
@@ -22,11 +23,13 @@ export function AnnotationEditor({ annotation, isNew }: Props) {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const fromRef = useRef<HTMLInputElement>(null);
   const toRef = useRef<HTMLInputElement>(null);
+  const fromTouchedRef = useRef(false);
 
+  const baseFrom = annotation.edit?.from ?? (isNew ? (extractedText ?? "") : "");
   const dirty =
     kind !== annotation.kind ||
     text !== annotation.text ||
-    from !== (annotation.edit?.from ?? "") ||
+    (kind === "edit" && from !== baseFrom) ||
     to !== (annotation.edit?.to ?? "") ||
     images.length !== annotation.images.length;
 
@@ -46,7 +49,13 @@ export function AnnotationEditor({ annotation, isNew }: Props) {
   }, []);
 
   useEffect(() => {
-    const target = kind === "edit" && !from ? fromRef.current : textRef.current;
+    if (isNew && extractedText && !fromTouchedRef.current && !from) {
+      setFrom(extractedText);
+    }
+  }, [extractedText, isNew, from]);
+
+  useEffect(() => {
+    const target = kind === "edit" ? (from || extractedText ? toRef.current : fromRef.current) : textRef.current;
     target?.focus({ preventScroll: true });
     // Focus only when the kind changes, not on every keystroke.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -112,9 +121,32 @@ export function AnnotationEditor({ annotation, isNew }: Props) {
 
       <p className="kind-hint">{t(`kindHint.${kind}`)}</p>
 
+      {isNew && kind !== "edit" && extractedText && (
+        <button
+          type="button"
+          className="extracted-pill"
+          title={extractedText}
+          onClick={() => {
+            if (!fromTouchedRef.current && !from) setFrom(extractedText);
+            setKind("edit");
+          }}
+        >
+          <span>{t("extractedPreview", { text: extractedText })}</span>
+          <b>{t("extractedUseEdit")}</b>
+        </button>
+      )}
+
       {kind === "edit" && (
         <div className="edit-row">
-          <input ref={fromRef} value={from} placeholder={t("editFrom")} onChange={(event) => setFrom(event.target.value)} />
+          <input
+            ref={fromRef}
+            value={from}
+            placeholder={t("editFrom")}
+            onChange={(event) => {
+              fromTouchedRef.current = true;
+              setFrom(event.target.value);
+            }}
+          />
           <span aria-hidden="true">→</span>
           <input ref={toRef} className="is-new" value={to} placeholder={t("editTo")} onChange={(event) => setTo(event.target.value)} />
         </div>

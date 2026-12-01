@@ -44,8 +44,8 @@ export interface ShareLink {
   id: string;
   /** Secret that lets this designer manage the share; never shown to clients. */
   ownerToken: string;
-  /** Kept locally so the designer can resend it; the server only has a hash. */
-  pin: string;
+  /** Kept locally so the designer can resend it; the server only has a hash. Null when passwordless. */
+  pin: string | null;
   /** Base URL clients open, ending with "/" (for a local share: the current tunnel address). */
   server: string;
   /** Served by the desktop app itself through a Cloudflare tunnel. */

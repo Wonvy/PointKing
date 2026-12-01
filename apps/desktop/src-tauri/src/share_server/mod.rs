@@ -287,7 +287,13 @@ impl Server {
     }
 
     fn require_access(&self, headers: &HeaderMap, record: &ShareRecord) -> Result<Access> {
-        self.access(headers, record).ok_or_else(|| fail(StatusCode::UNAUTHORIZED, "pin_required"))
+        if let Some(granted) = self.access(headers, record) {
+            return Ok(granted);
+        }
+        if !record.require_pin {
+            return Ok(Access::Guest("访客".into()));
+        }
+        Err(fail(StatusCode::UNAUTHORIZED, "pin_required"))
     }
 
     fn require_owner(&self, headers: &HeaderMap, record: &ShareRecord) -> Result<()> {
@@ -373,14 +379,20 @@ async fn create_share(State(server): State<Arc<Server>>, body: Bytes) -> Result<
     // Missing = the default 7 days; null = never expires.
     let default_days = json!(7);
     let expires_at = server.expiry_from(if body.contains_key("expiresInDays") { body.get("expiresInDays") } else { Some(&default_days) })?;
-    let pin = new_pin();
+    let require_pin = body.get("requirePin").and_then(Value::as_bool).unwrap_or(true);
+    let pin = if require_pin { Some(new_pin()) } else { None };
     let owner_token = new_id(32);
     let id = new_id(16);
     let now = server.now();
     let upserts = body.get("annotations").and_then(Value::as_array).cloned().unwrap_or_default();
     let merged = apply_changes(&[], &[], &upserts, &[], now);
-    let pin_for_hash = pin.clone();
-    let (salt, hash) = tokio::task::spawn_blocking(move || hash_pin(&pin_for_hash)).await.map_err(|_| fail(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"))?;
+    let (salt, hash) = if let Some(pin_for_hash) = pin.clone() {
+        tokio::task::spawn_blocking(move || hash_pin(&pin_for_hash))
+            .await
+            .map_err(|_| fail(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"))?
+    } else {
+        (String::new(), String::new())
+    };
     let title = text(body.get("title"), 200);
     let doc_name = text(document.get("name"), 240);
     let record = ShareRecord {
@@ -390,6 +402,7 @@ async fn create_share(State(server): State<Arc<Server>>, body: Bytes) -> Result<
         inviter: text(body.get("inviter"), 40),
         created_at: now,
         expires_at,
+        require_pin,
         pin: PinRecord { salt, hash, version: 1 },
         attempts: Attempts::default(),
         document: DocumentRecord {
@@ -411,7 +424,7 @@ async fn create_share(State(server): State<Arc<Server>>, body: Bytes) -> Result<
     server.store.lock().await.create(record)?;
     Ok(json_response(
         StatusCode::CREATED,
-        json!({ "id": id, "ownerToken": owner_token, "pin": pin, "expiresAt": expires_at.map(number) }),
+        json!({ "id": id, "ownerToken": owner_token, "pin": pin, "requirePin": require_pin, "expiresAt": expires_at.map(number) }),
     ))
 }
 
@@ -466,20 +479,62 @@ async fn rotate_pin(State(server): State<Arc<Server>>, Path(id): Path<String>, h
     server
         .update(&id, |current| {
             // A new code signs everybody out and lifts any lock or freeze.
+            current.require_pin = true;
             current.pin = PinRecord { salt, hash, version: current.pin.version + 1 };
             current.attempts = Attempts::default();
         })
         .await?;
-    ok(json!({ "pin": pin }))
+    ok(json!({ "pin": pin, "requirePin": true }))
 }
 
 async fn set_expiry(State(server): State<Arc<Server>>, Path(id): Path<String>, headers: HeaderMap, body: Bytes) -> Result<Response> {
     let record = server.load(&id).await?;
     server.require_owner(&headers, &record)?;
     let body = parse_body(&body)?;
-    let expires_at = server.expiry_from(body.get("expiresInDays"))?;
-    server.update(&id, |current| current.expires_at = expires_at).await?;
-    ok(json!({ "expiresAt": expires_at.map(number) }))
+    let has_expiry = body.contains_key("expiresInDays");
+    let expires_at = if has_expiry { Some(server.expiry_from(body.get("expiresInDays"))?) } else { None };
+    let next_require_pin = match body.get("requirePin") {
+        None => None,
+        Some(Value::Bool(flag)) => Some(*flag),
+        Some(_) => return Err(fail(StatusCode::BAD_REQUEST, "invalid_request")),
+    };
+    let mut changed_pin: Option<Option<String>> = None;
+    let mut next_hashed_pin: Option<(String, String)> = None;
+    if next_require_pin == Some(false) && record.require_pin {
+        changed_pin = Some(None);
+    } else if next_require_pin == Some(true) && (!record.require_pin || record.pin.hash.is_empty()) {
+        let new_code = new_pin();
+        let pin_for_hash = new_code.clone();
+        let hashed = tokio::task::spawn_blocking(move || hash_pin(&pin_for_hash))
+            .await
+            .map_err(|_| fail(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"))?;
+        changed_pin = Some(Some(new_code));
+        next_hashed_pin = Some(hashed);
+    }
+    let (final_expires_at, final_require_pin) = server
+        .update(&id, |current| {
+            if let Some(next_expiry) = expires_at {
+                current.expires_at = next_expiry;
+            }
+            if next_require_pin == Some(false) && current.require_pin {
+                current.require_pin = false;
+                current.pin = PinRecord { salt: String::new(), hash: String::new(), version: current.pin.version + 1 };
+                current.attempts = Attempts::default();
+            } else if next_require_pin == Some(true) && (!current.require_pin || current.pin.hash.is_empty()) {
+                if let Some((salt, hash)) = next_hashed_pin {
+                    current.require_pin = true;
+                    current.pin = PinRecord { salt, hash, version: current.pin.version + 1 };
+                    current.attempts = Attempts::default();
+                }
+            }
+            (current.expires_at, current.require_pin)
+        })
+        .await?;
+    let mut response = json!({ "expiresAt": final_expires_at.map(number), "requirePin": final_require_pin });
+    if let Some(pin_value) = changed_pin {
+        response["pin"] = json!(pin_value);
+    }
+    ok(response)
 }
 
 async fn delete_share(State(server): State<Arc<Server>>, Path(id): Path<String>, headers: HeaderMap) -> Result<Response> {
@@ -506,9 +561,15 @@ async fn meta(State(server): State<Arc<Server>>, Path(id): Path<String>, headers
         "title": record.title,
         "inviter": record.inviter,
         "expiresAt": record.expires_at.map(number),
+        "requirePin": record.require_pin,
         "frozen": record.attempts.frozen,
         "lockedUntil": number(if record.attempts.locked_until > now { record.attempts.locked_until } else { 0.0 }),
-        "access": match &granted { Some(Access::Owner) => "owner", Some(Access::Guest(_)) => "guest", None => "pin" },
+        "access": match &granted {
+            Some(Access::Owner) => "owner",
+            Some(Access::Guest(_)) => "guest",
+            None if !record.require_pin => "open",
+            None => "pin",
+        },
     });
     if let Some(Access::Guest(name)) = granted {
         body["name"] = json!(name);
@@ -520,43 +581,45 @@ async fn unlock(State(server): State<Arc<Server>>, Path(id): Path<String>, heade
     let record = server.load(&id).await?;
     let body = parse_body(&body)?;
     let now = server.now();
-    if record.attempts.frozen {
-        return Err(fail(StatusCode::LOCKED, "frozen"));
-    }
-    if record.attempts.locked_until > now {
-        return Err(fail(StatusCode::LOCKED, "locked").with("lockedUntil", number(record.attempts.locked_until)));
-    }
     let ip = client_ip(&headers);
-    if let Err(retry_after) = server.ip_allowed(&ip) {
-        return Err(fail(StatusCode::TOO_MANY_REQUESTS, "too_many_attempts").with("retryAfter", number(retry_after)));
-    }
-    let Some(pin) = body.get("pin").and_then(Value::as_str).filter(|pin| is_pin(pin)).map(str::to_owned) else {
-        return Err(fail(StatusCode::BAD_REQUEST, "invalid_pin_format"));
-    };
-    let (salt, hash) = (record.pin.salt.clone(), record.pin.hash.clone());
-    let correct = tokio::task::spawn_blocking(move || verify_pin(&pin, &salt, &hash)).await.unwrap_or(false);
-    if !correct {
-        let attempts = server
-            .update(&id, |current| {
-                let next = &mut current.attempts;
-                next.consecutive += 1;
-                next.total += 1;
-                if next.total >= FREEZE_AFTER {
-                    next.frozen = true;
-                } else if next.consecutive >= LOCK_AFTER {
-                    next.locked_until = now + LOCK_MS;
-                    next.consecutive = 0;
-                }
-                next.clone()
-            })
-            .await?;
-        if attempts.frozen {
+    if record.require_pin {
+        if record.attempts.frozen {
             return Err(fail(StatusCode::LOCKED, "frozen"));
         }
-        if attempts.locked_until > now {
-            return Err(fail(StatusCode::LOCKED, "locked").with("lockedUntil", number(attempts.locked_until)));
+        if record.attempts.locked_until > now {
+            return Err(fail(StatusCode::LOCKED, "locked").with("lockedUntil", number(record.attempts.locked_until)));
         }
-        return Err(fail(StatusCode::UNAUTHORIZED, "wrong_pin").with("remaining", json!(LOCK_AFTER - attempts.consecutive)));
+        if let Err(retry_after) = server.ip_allowed(&ip) {
+            return Err(fail(StatusCode::TOO_MANY_REQUESTS, "too_many_attempts").with("retryAfter", number(retry_after)));
+        }
+        let Some(pin) = body.get("pin").and_then(Value::as_str).filter(|pin| is_pin(pin)).map(str::to_owned) else {
+            return Err(fail(StatusCode::BAD_REQUEST, "invalid_pin_format"));
+        };
+        let (salt, hash) = (record.pin.salt.clone(), record.pin.hash.clone());
+        let correct = tokio::task::spawn_blocking(move || verify_pin(&pin, &salt, &hash)).await.unwrap_or(false);
+        if !correct {
+            let attempts = server
+                .update(&id, |current| {
+                    let next = &mut current.attempts;
+                    next.consecutive += 1;
+                    next.total += 1;
+                    if next.total >= FREEZE_AFTER {
+                        next.frozen = true;
+                    } else if next.consecutive >= LOCK_AFTER {
+                        next.locked_until = now + LOCK_MS;
+                        next.consecutive = 0;
+                    }
+                    next.clone()
+                })
+                .await?;
+            if attempts.frozen {
+                return Err(fail(StatusCode::LOCKED, "frozen"));
+            }
+            if attempts.locked_until > now {
+                return Err(fail(StatusCode::LOCKED, "locked").with("lockedUntil", number(attempts.locked_until)));
+            }
+            return Err(fail(StatusCode::UNAUTHORIZED, "wrong_pin").with("remaining", json!(LOCK_AFTER - attempts.consecutive)));
+        }
     }
 
     let name = Some(text(body.get("name"), 30)).filter(|name| !name.is_empty()).unwrap_or_else(|| "访客".into());

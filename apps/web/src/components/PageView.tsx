@@ -1,6 +1,6 @@
 import { type CSSProperties, memo, type ReactNode, useEffect, useRef } from "react";
 import { X } from "lucide-react";
-import { type PageSource, renderPdfPage } from "@pointking/viewer";
+import { type PageSource, renderPdfPage, renderPdfTextLayer } from "@pointking/viewer";
 import { deletePage } from "../actions";
 import { attachVideo, detachVideo } from "../video";
 import { PAGE_WIDTH, useT } from "../store";
@@ -9,6 +9,7 @@ interface Props {
   page: PageSource;
   zoom: number;
   pageCount: number;
+  mountTextLayer?: boolean;
   children: ReactNode;
 }
 
@@ -19,7 +20,7 @@ function zoomBucket(zoom: number): number {
   return 3;
 }
 
-export const PageView = memo(function PageView({ page, zoom, pageCount, children }: Props) {
+export const PageView = memo(function PageView({ page, zoom, pageCount, mountTextLayer = false, children }: Props) {
   const t = useT();
   const height = (PAGE_WIDTH * page.height) / page.width;
   const style = { width: PAGE_WIDTH, height, ["--inv" as string]: 1 / zoom } as CSSProperties;
@@ -31,7 +32,10 @@ export const PageView = memo(function PageView({ page, zoom, pageCount, children
       ) : page.kind === "video" ? (
         <VideoMedia url={page.url} />
       ) : (
-        <PdfCanvas page={page} bucket={zoomBucket(zoom)} />
+        <>
+          <PdfCanvas page={page} bucket={zoomBucket(zoom)} />
+          {mountTextLayer && <PdfTextLayer page={page} />}
+        </>
       )}
       {children}
       <div className="page-tools">
@@ -58,6 +62,18 @@ function PdfCanvas({ page, bucket }: { page: Extract<PageSource, { kind: "pdf" }
     return () => task.cancel();
   }, [page, bucket]);
   return <canvas ref={canvasRef} className="page-media" />;
+}
+
+function PdfTextLayer({ page }: { page: Extract<PageSource, { kind: "pdf" }> }) {
+  const layerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const container = layerRef.current;
+    if (!container) return;
+    const task = renderPdfTextLayer(page.page, container, PAGE_WIDTH);
+    task.promise.catch(() => {});
+    return () => task.cancel();
+  }, [page]);
+  return <div ref={layerRef} className="pdf-text-layer textLayer" />;
 }
 
 function VideoMedia({ url }: { url: string }) {

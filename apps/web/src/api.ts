@@ -55,6 +55,7 @@ export interface CreateShareInput {
   title: string;
   inviter: string;
   expiresInDays: number | null;
+  requirePin?: boolean;
   document: {
     name: string;
     type: string;
@@ -66,10 +67,14 @@ export interface CreateShareInput {
 }
 
 export function createShare(server: string, input: CreateShareInput) {
-  return request<{ id: string; ownerToken: string; pin: string; expiresAt: number | null }>({ server }, "/api/shares", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
+  return request<{ id: string; ownerToken: string; pin: string | null; requirePin?: boolean; expiresAt: number | null }>(
+    { server },
+    "/api/shares",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
 }
 
 export async function uploadFile(target: ShareTarget, key: string, data: ArrayBuffer): Promise<void> {
@@ -81,13 +86,20 @@ export async function uploadFile(target: ShareTarget, key: string, data: ArrayBu
 }
 
 export function rotatePin(target: ShareTarget) {
-  return request<{ pin: string }>(target, `/api/shares/${target.id}/pin`, { method: "POST" });
+  return request<{ pin: string; requirePin?: boolean }>(target, `/api/shares/${target.id}/pin`, { method: "POST" });
 }
 
 export function setExpiry(target: ShareTarget, expiresInDays: number | null) {
   return request<{ expiresAt: number | null }>(target, `/api/shares/${target.id}`, {
     method: "PATCH",
     body: JSON.stringify({ expiresInDays }),
+  });
+}
+
+export function setRequirePin(target: ShareTarget, requirePin: boolean) {
+  return request<{ expiresAt: number | null; requirePin: boolean; pin?: string | null }>(target, `/api/shares/${target.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ requirePin }),
   });
 }
 
@@ -110,9 +122,10 @@ export interface ShareMeta {
   title: string;
   inviter: string;
   expiresAt: number | null;
+  requirePin?: boolean;
   frozen: boolean;
   lockedUntil: number;
-  access: "pin" | "guest" | "owner";
+  access: "pin" | "open" | "guest" | "owner";
   name?: string;
 }
 
@@ -141,7 +154,11 @@ export function fetchDocument(target: ShareTarget) {
   return request<SharedDocument>(target, `/api/shares/${target.id}/document`);
 }
 
-export async function fetchFile(target: ShareTarget, key: string): Promise<ArrayBuffer> {
+export async function fetchFile(
+  target: ShareTarget,
+  key: string,
+  onProgress?: (loaded: number, total: number) => void,
+): Promise<ArrayBuffer> {
   const headers = new Headers();
   if (target.ownerToken) headers.set("Authorization", `Bearer ${target.ownerToken}`);
   let response: Response;
@@ -151,7 +168,39 @@ export async function fetchFile(target: ShareTarget, key: string): Promise<Array
     throw new ApiError(0, "network");
   }
   if (!response.ok) throw new ApiError(response.status, response.status === 404 ? "file_not_ready" : "http_error");
-  return response.arrayBuffer();
+  const headerTotal = Number(response.headers.get("content-length") || 0);
+  if (!onProgress || !response.body) {
+    const buffer = await response.arrayBuffer();
+    onProgress?.(buffer.byteLength, headerTotal || buffer.byteLength);
+    return buffer;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+  let lastReport = 0;
+  onProgress(0, headerTotal);
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value && value.byteLength > 0) {
+      chunks.push(value);
+      loaded += value.byteLength;
+      const now = Date.now();
+      if (now - lastReport >= 60) {
+        lastReport = now;
+        onProgress(loaded, headerTotal);
+      }
+    }
+  }
+  onProgress(loaded, headerTotal || loaded);
+  const combined = new Uint8Array(loaded);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return combined.buffer;
 }
 
 export async function fetchAnnotations(target: ShareTarget, revision: number): Promise<ServerState | null> {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { appendImages, deleteAnnotation, initApp, openFiles, pasteImage, undo } from "./actions";
+import { appendImages, deleteAnnotation, initApp, openFiles, pasteImage, stepPage, undo } from "./actions";
 import { AnnotationPanel } from "./components/AnnotationPanel";
 import { CanvasHint } from "./components/CanvasHint";
 import { Gate } from "./components/Gate";
@@ -89,6 +89,12 @@ export function App({ shareId = null }: { shareId?: string | null }) {
       } else if ((event.key === "Delete" || event.key === "Backspace") && state.selectedId && !state.editingId) {
         event.preventDefault();
         deleteAnnotation(state.selectedId);
+      } else if ((event.key === "PageUp" || (event.key === "ArrowLeft" && !state.loaded?.pages.some((p) => p.kind === "video"))) && !state.editingId && (state.loaded?.pages.length ?? 0) > 1) {
+        event.preventDefault();
+        stepPage(-1);
+      } else if ((event.key === "PageDown" || (event.key === "ArrowRight" && !state.loaded?.pages.some((p) => p.kind === "video"))) && !state.editingId && (state.loaded?.pages.length ?? 0) > 1) {
+        event.preventDefault();
+        stepPage(1);
       }
     };
     window.addEventListener("keydown", onKeyDown);

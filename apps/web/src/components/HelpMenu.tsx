@@ -3,22 +3,25 @@ import { PlayCircle, RefreshCw } from "lucide-react";
 import { ANNOTATION_KINDS } from "@pointking/annotate";
 import { KIND_COLOR_VAR } from "@pointking/ui";
 import { isDesktop } from "../desktop";
-import { startTour, useApp, useT } from "../store";
+import { MOD_KEY, startTour, useApp, useT } from "../store";
 import { checkForUpdates } from "../updates";
-
-const SHORTCUTS: [string, "toolAnnotate" | "toolView" | "undo" | "deleteAnnotation" | "keyCancel" | "help"][] = [
-  ["T", "toolAnnotate"],
-  ["V", "toolView"],
-  ["⌘ Z", "undo"],
-  ["Delete", "deleteAnnotation"],
-  ["Esc", "keyCancel"],
-  ["?", "help"],
-];
 
 export function HelpMenu() {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const version = useApp((state) => state.appVersion);
+  const language = useApp((state) => state.language);
+
+  const shortcuts: [string, "toolAnnotate" | "toolView" | "shortcutZoom" | "shortcutFlip" | "undo" | "deleteAnnotation" | "keyCancel" | "help"][] = [
+    ["T", "toolAnnotate"],
+    ["V", "toolView"],
+    [`${MOD_KEY} + ${language === "zh" ? "滚轮" : "Scroll"}`, "shortcutZoom"],
+    ["← / →", "shortcutFlip"],
+    [`${MOD_KEY} Z`, "undo"],
+    ["Delete", "deleteAnnotation"],
+    ["Esc", "keyCancel"],
+    ["?", "help"],
+  ];
 
   useEffect(() => {
     const close = (event: PointerEvent) => {
@@ -66,7 +69,7 @@ export function HelpMenu() {
       <section>
         <h4>{t("shortcuts")}</h4>
         <dl className="shortcut-list">
-          {SHORTCUTS.map(([key, label]) => (
+          {shortcuts.map(([key, label]) => (
             <div key={key}>
               <dt>
                 <kbd>{key}</kbd>

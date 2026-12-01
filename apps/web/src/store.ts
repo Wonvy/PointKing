@@ -15,11 +15,21 @@ const HISTORY_LIMIT = 100;
 export type Tool = "view" | "annotate";
 export type ThemeChoice = "system" | "light" | "dark";
 export type KindFilter = "all" | AnnotationKind;
+export type PageLayout = "scroll" | "single";
 
 export interface ViewRequest {
   type: "fit" | "focus-annotation" | "focus-page";
   id?: string;
   nonce: number;
+}
+
+export interface OpenProgress {
+  stage: "connecting" | "downloading" | "parsing";
+  ratio: number | null;
+  loadedBytes?: number;
+  totalBytes?: number;
+  donePages?: number;
+  totalPages?: number;
 }
 
 export interface AppState {
@@ -29,14 +39,19 @@ export interface AppState {
   currentName: string;
   loaded: LoadedDocument | null;
   loading: boolean;
+  openProgress: OpenProgress | null;
   annotations: Annotation[];
   history: Annotation[][];
   /** A new annotation being written; not part of `annotations` until submitted. */
   draft: Annotation | null;
+  /** PDF text auto-extracted from the active draft rectangle, if any. */
+  draftExtractedText: string | null;
   editingId: string | null;
   selectedId: string | null;
   hoverId: string | null;
   tool: Tool;
+  pageLayout: PageLayout;
+  activePageIndex: number;
   zoom: number;
   pan: { x: number; y: number };
   viewRequest: ViewRequest | null;
@@ -113,6 +128,9 @@ export const PREF_LAST_DOCUMENT = "pointking2.lastDocument";
 export const PREF_ONBOARDED = "pointking2.onboardedAt";
 export const PREF_MAGNIFIER_SCALE = "pointking2.magnifierScale";
 export const PREF_LAYOUT = "pointking2.layout";
+export const PREF_PAGE_LAYOUT = "pointking2.pageLayout";
+export const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+export const MOD_KEY = IS_MAC ? "⌘" : "Ctrl";
 
 export function startTour(): void {
   useApp.setState({ tour: { open: true, step: 0 }, helpOpen: false });
@@ -145,13 +163,17 @@ export const useApp = create<AppState>(() => ({
   currentName: "",
   loaded: null,
   loading: false,
+  openProgress: null,
   annotations: [],
   history: [],
   draft: null,
+  draftExtractedText: null,
   editingId: null,
   selectedId: null,
   hoverId: null,
   tool: "annotate",
+  pageLayout: storage.get(PREF_PAGE_LAYOUT) === "single" ? "single" : "scroll",
+  activePageIndex: 0,
   zoom: 1,
   pan: { x: 0, y: 0 },
   viewRequest: null,
@@ -228,6 +250,12 @@ export function setLayout(patch: Partial<Layout>): void {
   useApp.setState(patch);
   const { railCollapsed, panelCollapsed, railWidth, panelWidth } = useApp.getState();
   storage.set(PREF_LAYOUT, JSON.stringify({ railCollapsed, panelCollapsed, railWidth, panelWidth }));
+}
+
+export function setPageLayout(layout: PageLayout): void {
+  storage.set(PREF_PAGE_LAYOUT, layout);
+  useApp.setState({ pageLayout: layout });
+  requestView("fit");
 }
 
 export { storage as preferences };

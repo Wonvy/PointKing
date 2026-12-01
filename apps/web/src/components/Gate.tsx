@@ -5,11 +5,17 @@ import { ApiError, type ShareMeta, fetchMeta, unlockShare } from "../api";
 import { PREF_CLIENT_NAME, clientTarget, enterShare } from "../share";
 import { preferences, useApp, useT } from "../store";
 
-/** Access-code page shown to clients before they can see the design. */
+function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Access-code page (or automatic loader for passwordless / already-unlocked links). */
 export function Gate({ shareId }: { shareId: string }) {
   const t = useT();
   const language = useApp((state) => state.language);
   const loading = useApp((state) => state.loading);
+  const openProgress = useApp((state) => state.openProgress);
   const [meta, setMeta] = useState<ShareMeta | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   const notice = useApp((state) => state.gateNotice);
@@ -18,6 +24,7 @@ export function Gate({ shareId }: { shareId: string }) {
   const [name, setName] = useState(() => preferences.get(PREF_CLIENT_NAME) ?? "");
   const [busy, setBusy] = useState(false);
   const pinRef = useRef<HTMLInputElement>(null);
+  const generationRef = useRef(0);
 
   const describe = (cause: unknown): string => {
     if (!(cause instanceof ApiError)) return t("gateNetwork");
@@ -43,15 +50,35 @@ export function Gate({ shareId }: { shareId: string }) {
     }
   };
 
-  useEffect(() => {
-    let alive = true;
+  const autoEnter = async (result: ShareMeta, generation = generationRef.current) => {
+    setBusy(true);
+    setError(null);
+    try {
+      let visitorName = result.name ?? name.trim();
+      if (result.access === "open") {
+        const unlocked = await unlockShare(clientTarget(shareId), "", name.trim()).catch(() => null);
+        if (generation !== generationRef.current) return;
+        visitorName = unlocked?.name ?? (name.trim() || "访客");
+      }
+      await enterShare(shareId, result, visitorName);
+    } catch (cause) {
+      if (generation !== generationRef.current) return;
+      setError(describe(cause));
+    } finally {
+      if (generation === generationRef.current) setBusy(false);
+    }
+  };
+
+  const loadMeta = () => {
+    const generation = ++generationRef.current;
+    setError(notice === "revoked" ? t("gateRevoked") : null);
     fetchMeta(clientTarget(shareId))
       .then(async (result) => {
-        if (!alive) return;
+        if (generation !== generationRef.current) return;
         setMeta(result);
         if (result.access !== "pin") {
-          // Already let in on this browser: go straight to the design.
-          await enterShare(shareId, result, result.name ?? name).catch((cause) => setError(describe(cause)));
+          // Passwordless share, or already let in on this browser: go straight to the design.
+          await autoEnter(result, generation);
           return;
         }
         if (result.frozen) setError(t("gateFrozen"));
@@ -61,12 +88,16 @@ export function Gate({ shareId }: { shareId: string }) {
         pinRef.current?.focus();
       })
       .catch((cause) => {
-        if (!alive) return;
+        if (generation !== generationRef.current) return;
         if (cause instanceof ApiError && (cause.code === "share_expired" || cause.code === "share_not_found")) setFatal(describe(cause));
         else setError(describe(cause));
       });
+  };
+
+  useEffect(() => {
+    loadMeta();
     return () => {
-      alive = false;
+      generationRef.current += 1;
     };
     // Load once per share.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,6 +127,45 @@ export function Gate({ shareId }: { shareId: string }) {
     }
   };
 
+  const progressText = (): string => {
+    if (openProgress?.stage === "downloading") {
+      const loaded = formatBytes(openProgress.loadedBytes ?? 0);
+      if (openProgress.totalBytes && openProgress.totalBytes > 0) {
+        const percent = Math.min(100, Math.round(((openProgress.loadedBytes ?? 0) / openProgress.totalBytes) * 100));
+        return t("gateDownloading", { percent, loaded, total: formatBytes(openProgress.totalBytes) });
+      }
+      return t("gateDownloadingUnknown", { loaded });
+    }
+    if (openProgress?.stage === "parsing") {
+      if (openProgress.totalPages && openProgress.totalPages > 0) {
+        return t("gateParsingPages", { done: openProgress.donePages ?? 0, total: openProgress.totalPages });
+      }
+      return t("gatePreparing");
+    }
+    if (openProgress?.stage === "connecting") return t("gateFetchingMeta");
+    if (busy && meta?.access === "pin") return t("gateVerifying");
+    return t("opening");
+  };
+
+  const ratio = openProgress?.ratio ?? null;
+  const percentWidth = ratio !== null ? `${Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%` : undefined;
+  const working = busy || loading;
+
+  const renderProgress = (label: string) => (
+    <div className="gate-progress" role="status" aria-live="polite">
+      <div
+        className="gate-bar"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={ratio !== null ? Math.round(ratio * 100) : undefined}
+      >
+        <i className={ratio === null ? "is-indeterminate" : undefined} style={percentWidth ? { width: percentWidth } : undefined} />
+      </div>
+      <span>{label}</span>
+    </div>
+  );
+
   return (
     <div className="gate-page">
       <form
@@ -111,18 +181,54 @@ export function Gate({ shareId }: { shareId: string }) {
             <h1>PointKing</h1>
             <p className="gate-error">{fatal}</p>
           </>
+        ) : !meta ? (
+          <>
+            <h1>PointKing</h1>
+            {error ? (
+              <>
+                <p className="gate-note gate-error" role="alert">
+                  {error}
+                </p>
+                <button type="button" className="btn primary lg gate-submit" onClick={loadMeta}>
+                  {t("gateRetry")}
+                </button>
+              </>
+            ) : (
+              renderProgress(t("gateConnecting"))
+            )}
+          </>
+        ) : meta.access !== "pin" ? (
+          <>
+            <h1>{meta.title}</h1>
+            <p className="gate-sub">
+              {meta.inviter ? t("gateInvite", { inviter: meta.inviter }) : t("gateInviteAnon")}
+              {validUntil && ` · ${t("gateValidUntil", { date: validUntil })}`}
+            </p>
+            {error && !working ? (
+              <>
+                <p className="gate-note gate-error" role="alert">
+                  {error}
+                </p>
+                <button type="button" className="btn primary lg gate-submit" onClick={() => void autoEnter(meta)}>
+                  {t("gateRetry")}
+                </button>
+              </>
+            ) : (
+              renderProgress(progressText())
+            )}
+          </>
         ) : (
           <>
-            <h1>{meta?.title ?? " "}</h1>
+            <h1>{meta.title}</h1>
             <p className="gate-sub">
-              {meta?.inviter ? t("gateInvite", { inviter: meta.inviter }) : t("gateInviteAnon")}
+              {meta.inviter ? t("gateInvite", { inviter: meta.inviter }) : t("gateInviteAnon")}
               {validUntil && ` · ${t("gateValidUntil", { date: validUntil })}`}
             </p>
             <label className="gate-label" htmlFor="gate-pin">
               <Lock size={13} />
               {t("gatePin")}
             </label>
-            <div className={cx("pin-boxes", error && "has-error")} onClick={() => pinRef.current?.focus()}>
+            <div className={cx("pin-boxes", error && "has-error")} onClick={() => !working && pinRef.current?.focus()}>
               {Array.from({ length: 6 }, (_, index) => (
                 <span key={index} className={cx("pin-box", index === pin.length && "is-current", index === 3 && "gap")}>
                   {pin[index] ?? ""}
@@ -136,6 +242,7 @@ export function Gate({ shareId }: { shareId: string }) {
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={6}
+                disabled={working}
                 aria-label={t("gatePin")}
                 onChange={(event) => {
                   setPin(event.target.value.replace(/\D/g, "").slice(0, 6));
@@ -155,13 +262,18 @@ export function Gate({ shareId }: { shareId: string }) {
               className="gate-name"
               value={name}
               maxLength={30}
+              disabled={working}
               placeholder={t("gateName")}
               aria-label={t("gateName")}
               onChange={(event) => setName(event.target.value)}
             />
-            <button type="submit" className="btn primary lg gate-submit" disabled={pin.length !== 6 || busy || loading || !meta}>
-              {busy || loading ? t("opening") : t("gateEnter")}
-            </button>
+            {working ? (
+              renderProgress(progressText())
+            ) : (
+              <button type="submit" className="btn primary lg gate-submit" disabled={pin.length !== 6}>
+                {t("gateEnter")}
+              </button>
+            )}
           </>
         )}
       </form>

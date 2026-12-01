@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Globe, Laptop, Link2, Lock, RefreshCw, Server, Users, X } from "lucide-react";
+import { Copy, Globe, Laptop, Link2, Lock, RefreshCw, Server, Unlock, Users, X } from "lucide-react";
 import { cx } from "@pointking/ui";
 import { ApiError, type AccessEntry, shareLink } from "../api";
 import { type LocalShareStatus, isDesktop, startLocalSharing, tunnelErrorKey, watchLocalShare } from "../desktop";
 import {
   PREF_DESIGNER_NAME,
+  PREF_SHARE_REQUIRE_PIN,
   changeShareExpiry,
   createShareForCurrent,
   defaultServer,
@@ -12,6 +13,7 @@ import {
   forgetShare,
   normalizeServer,
   rotateSharePin,
+  setShareRequirePin,
   shareMessage,
   stopSharing,
 } from "../share";
@@ -59,6 +61,7 @@ export function ShareDialog() {
   const [server, setServer] = useState(defaultServer);
   const [inviter, setInviter] = useState(() => preferences.get(PREF_DESIGNER_NAME) ?? "");
   const [expiry, setExpiry] = useState<number | null>(7);
+  const [requirePin, setRequirePin] = useState(() => preferences.get(PREF_SHARE_REQUIRE_PIN) !== "false");
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
@@ -133,7 +136,8 @@ export function ShareDialog() {
         }
       }
       if (desktop) preferences.set(PREF_SHARE_MODE, mode);
-      await createShareForCurrent(base, expiry, inviter.trim(), (done, total) => setProgress({ done, total }));
+      preferences.set(PREF_SHARE_REQUIRE_PIN, String(requirePin));
+      await createShareForCurrent(base, expiry, inviter.trim(), (done, total) => setProgress({ done, total }), requirePin);
     }).finally(() => setProgress(null));
 
   const link = share ? shareLink(share.server, share.id) : "";
@@ -217,20 +221,49 @@ export function ShareDialog() {
             </div>
 
             <label className="share-label">
-              <Lock size={13} />
-              {t("sharePin")}
+              {share.pin ? <Lock size={13} /> : <Unlock size={13} />}
+              {t("shareAccessMode")}
             </label>
-            <div className="share-pin">
-              {share.pin.split("").map((digit, index) => (
-                <span key={index} className={cx(index === 3 && "gap")}>
-                  {digit}
-                </span>
-              ))}
-              <button type="button" className="btn sm" disabled={busy} onClick={() => void run(rotateSharePin)}>
-                <RefreshCw size={13} />
-                {t("sharePinRotate")}
+            <div className="chips">
+              <button
+                type="button"
+                className={cx("chip", !!share.pin && "is-on")}
+                disabled={busy}
+                onClick={() => !share.pin && void run(() => setShareRequirePin(true))}
+              >
+                {t("shareRequirePin")}
+              </button>
+              <button
+                type="button"
+                className={cx("chip", !share.pin && "is-on")}
+                disabled={busy}
+                onClick={() => !!share.pin && void run(() => setShareRequirePin(false))}
+              >
+                {t("shareNoPin")}
               </button>
             </div>
+
+            {share.pin ? (
+              <>
+                <label className="share-label">
+                  <Lock size={13} />
+                  {t("sharePin")}
+                </label>
+                <div className="share-pin">
+                  {share.pin.split("").map((digit, index) => (
+                    <span key={index} className={cx(index === 3 && "gap")}>
+                      {digit}
+                    </span>
+                  ))}
+                  <button type="button" className="btn sm" disabled={busy} onClick={() => void run(rotateSharePin)}>
+                    <RefreshCw size={13} />
+                    {t("sharePinRotate")}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="share-note">{t("shareNoPinHint")}</p>
+            )}
 
             <label className="share-label">{t("shareExpiry")}</label>
             <div className="chips">
@@ -343,6 +376,19 @@ export function ShareDialog() {
                 </button>
               ))}
             </div>
+            <label className="share-label">
+              {requirePin ? <Lock size={13} /> : <Unlock size={13} />}
+              {t("shareAccessMode")}
+            </label>
+            <div className="chips">
+              <button type="button" className={cx("chip", requirePin && "is-on")} disabled={busy} onClick={() => setRequirePin(true)}>
+                {t("shareRequirePin")}
+              </button>
+              <button type="button" className={cx("chip", !requirePin && "is-on")} disabled={busy} onClick={() => setRequirePin(false)}>
+                {t("shareNoPin")}
+              </button>
+            </div>
+            {!requirePin && <p className="share-note">{t("shareNoPinHint")}</p>}
             {error && <p className="share-error">{error}</p>}
           </div>
         )}
@@ -370,7 +416,7 @@ export function ShareDialog() {
                 }}
               >
                 <Copy size={14} />
-                {t("shareCopy")}
+                {share.pin ? t("shareCopy") : t("shareCopyNoPin")}
               </button>
             </>
           ) : (
@@ -381,7 +427,7 @@ export function ShareDialog() {
                 </button>
               )}
               <button type="button" className="btn primary" disabled={busy} onClick={() => void create()}>
-                {busyLabel() ?? t("shareCreate")}
+                {busyLabel() ?? (requirePin ? t("shareCreate") : t("shareCreateNoPin"))}
               </button>
             </>
           )}
