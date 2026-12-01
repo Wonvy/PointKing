@@ -184,7 +184,8 @@ export async function buildApp(options: AppOptions) {
       title: text(body.title, 200) || "PointKing",
       inviter: text(body.inviter, 40),
       createdAt: now(),
-      expiresAt: expiryFrom(body.expiresInDays ?? 7),
+      // Missing = the default 7 days; null = never expires ("?? 7" used to turn never into 7 days).
+      expiresAt: expiryFrom("expiresInDays" in body ? body.expiresInDays : 7),
       pin: { ...(await hashPin(pin)), version: 1 },
       attempts: { consecutive: 0, lockedUntil: 0, total: 0, frozen: false },
       document: {

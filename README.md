@@ -102,9 +102,19 @@ The first time someone opens a design, a six-step walkthrough shows where everyt
 
 Use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd> on Windows.
 
-## Host your own share server
+## Two ways to share
 
-Sharing needs a small server your clients can reach. It serves both the review page and the API, and deletes shared files when a link expires or you stop sharing.
+| | **From this computer** (desktop app, default) | **Your own server** |
+|---|---|---|
+| Setup | None | Deploy the share server once |
+| Link works | While your computer and PointKing are on | Always, even with your computer off |
+| Link address | `https://….trycloudflare.com`, new each time PointKing starts | Your own domain, never changes |
+
+**From this computer** — click **Share** and you're done. PointKing runs the share server inside the app and opens a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) to it. If `cloudflared` is already installed it is used as is; otherwise PointKing downloads Cloudflare's official build once (about 20 MB on macOS, 55 MB on Windows) and checks its SHA-256. When the address changes after a restart, every shared file switches to the new one and PointKing reminds you to resend the link. Quick tunnels have no uptime guarantee and allow 200 requests at a time, which is plenty for a review — for links that must stay up, use your own server.
+
+### Host your own share server
+
+The share server serves both the review page and the API, and deletes shared files when a link expires or you stop sharing.
 
 ```bash
 npm ci
@@ -112,7 +122,7 @@ npm run build          # builds the web app the server hands to clients
 npm run server:start   # http://localhost:8787
 ```
 
-Put it behind HTTPS (a reverse proxy or a tunnel) and enter that address in the app's **Share** dialog — or bake it into the installers with the `PK_SERVER` repository variable.
+Put it behind HTTPS (a reverse proxy, or a [named Cloudflare tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) on your own domain) and enter that address under **Share → Your own server** — or bake it into the installers with the `PK_SERVER` repository variable.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -121,7 +131,7 @@ Put it behind HTTPS (a reverse proxy or a tunnel) and enter that address in the 
 | `POINTKING_SECRET` | generated in `DATA_DIR` | Signs client sessions |
 | `MAX_UPLOAD_BYTES` | 1 GB | Largest file you can share |
 
-**How the code is protected:** links are 128-bit random; the server stores only hashes of the code and of your owner token; 5 wrong codes in a row lock the link for 15 minutes, 20 freeze it, and each IP gets at most 10 tries a minute.
+**How the code is protected** (both servers): links are 128-bit random; the server stores only hashes of the code and of your owner token; 5 wrong codes in a row lock the link for 15 minutes, 20 freeze it, and each IP gets at most 10 tries a minute.
 
 ## Development
 
@@ -137,12 +147,20 @@ npm run desktop:dev    # desktop app in dev mode
 npm run desktop:build  # build the installer for this machine
 ```
 
+The desktop app's built-in share server (`apps/desktop/src-tauri/src/share_server`) is a Rust port of `apps/server` with the same API, so the web app talks to either one; keep them in step. To try it from a browser:
+
+```bash
+cd apps/desktop/src-tauri
+cargo test                                         # server, merge and tunnel tests
+cargo run --example share_dev -- 8790 --tunnel     # serve on 127.0.0.1:8790 plus a public tunnel
+```
+
 <details>
 <summary><b>Project layout</b></summary>
 
 ```text
 apps/web            The app UI (React + Vite), shared by browser and desktop
-apps/desktop        Tauri 2 desktop shell, icons and installer artwork
+apps/desktop        Tauri 2 desktop app: built-in share server, Cloudflare tunnel, installer artwork
 apps/server         Share server (Fastify): links, access codes, files, sync
 packages/annotate   Annotation model, geometry, sync merge, 1.x import
 packages/library    Local file library (IndexedDB) and 1.x migration

@@ -102,9 +102,19 @@ PointKing 是给设计师用的桌面小工具：拖入图片、PDF 或视频，
 
 Windows 上用 <kbd>Ctrl</kbd> 代替 <kbd>⌘</kbd>。
 
-## 自己部署分享服务器
+## 两种分享方式
 
-分享需要一台客户能访问到的小服务器，它同时提供客户看稿的网页和接口；链接过期或停止分享后，文件会被删除。
+| | **本机分享**（桌面版默认） | **自己的服务器** |
+|---|---|---|
+| 准备工作 | 不用 | 先部署一次分享服务器 |
+| 链接什么时候能打开 | 你的电脑和 PointKing 开着时 | 一直可以，关机也行 |
+| 链接地址 | `https://….trycloudflare.com`，每次启动 PointKing 会变 | 自己的域名，不会变 |
+
+**本机分享**：点“分享”就行，不用填服务器地址。PointKing 在软件里自带分享服务器，并通过免费的 [Cloudflare 快速隧道](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)生成外网链接。电脑上已经装了 `cloudflared` 就直接用；没有的话，第一次会从 Cloudflare 官方下载（macOS 约 20 MB，Windows 约 55 MB）并校验 SHA-256，之后不再下载。重启后外网地址变了，所有分享会自动换成新地址，并提醒你把新链接再发一次。快速隧道不保证可用性，同时最多 200 个请求，看稿足够；需要链接长期稳定，请用自己的服务器。
+
+### 自己部署分享服务器
+
+分享服务器同时提供客户看稿的网页和接口；链接过期或停止分享后，文件会被删除。
 
 ```bash
 npm ci
@@ -112,7 +122,7 @@ npm run build          # 构建发给客户的网页
 npm run server:start   # http://localhost:8787
 ```
 
-把它放到 HTTPS 反向代理或内网穿透后面，再在软件的“分享”面板里填上这个地址；也可以用仓库变量 `PK_SERVER` 把地址直接打进安装包。
+把它放到 HTTPS 反向代理后面（或用绑定自己域名的 [Cloudflare 命名隧道](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/)），再在“分享 → 自己的服务器”里填上这个地址；也可以用仓库变量 `PK_SERVER` 把地址直接打进安装包。
 
 | 环境变量 | 默认值 | 用途 |
 |---|---|---|
@@ -121,7 +131,7 @@ npm run server:start   # http://localhost:8787
 | `POINTKING_SECRET` | 自动生成并存在 `DATA_DIR` | 给客户会话签名 |
 | `MAX_UPLOAD_BYTES` | 1 GB | 单个分享文件的上限 |
 
-**访问码怎么保护：** 链接是 128 位随机数；服务器只保存访问码和设计师令牌的哈希；连续输错 5 次锁定 15 分钟，累计 20 次冻结，同一 IP 每分钟最多试 10 次。
+**访问码怎么保护**（两种服务器相同）： 链接是 128 位随机数；服务器只保存访问码和设计师令牌的哈希；连续输错 5 次锁定 15 分钟，累计 20 次冻结，同一 IP 每分钟最多试 10 次。
 
 ## 开发
 
@@ -137,12 +147,20 @@ npm run desktop:dev    # 桌面端开发模式
 npm run desktop:build  # 打出本机的安装包
 ```
 
+桌面端自带的分享服务器（`apps/desktop/src-tauri/src/share_server`）是 `apps/server` 的 Rust 版本，接口完全相同，网页端两边都能用；改一边时记得同步另一边。想在浏览器里试：
+
+```bash
+cd apps/desktop/src-tauri
+cargo test                                         # 服务器、合并、隧道的测试
+cargo run --example share_dev -- 8790 --tunnel     # 在 127.0.0.1:8790 启动，并开一条外网隧道
+```
+
 <details>
 <summary><b>目录结构</b></summary>
 
 ```text
 apps/web            界面（React + Vite），浏览器和桌面端共用
-apps/desktop        Tauri 2 桌面外壳、图标和安装界面素材
+apps/desktop        Tauri 2 桌面端：自带分享服务器、Cloudflare 隧道、安装界面素材
 apps/server         分享服务器（Fastify）：链接、访问码、文件、同步
 packages/annotate   标注数据模型、几何计算、同步合并、旧版数据导入
 packages/library    本地文件库（IndexedDB）与旧版迁移

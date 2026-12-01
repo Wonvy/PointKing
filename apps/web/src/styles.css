@@ -2888,6 +2888,7 @@ kbd {
 
 .share-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 16px 18px;
   overflow-y: auto;
@@ -2914,9 +2915,17 @@ kbd {
 }
 
 .share-status small {
+  min-width: 0;
   margin-left: auto;
+  overflow: hidden;
   color: var(--muted);
-  font: 500 11px/1 var(--font-mono);
+  font: 500 11px/1.2 var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-status > span {
+  white-space: nowrap;
 }
 
 .share-status.is-offline {
@@ -2926,6 +2935,66 @@ kbd {
 
 .share-status.is-offline .dot {
   background: var(--wait);
+}
+
+.share-status.is-error {
+  background: color-mix(in srgb, var(--delete) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--delete) 30%, var(--line));
+}
+
+.share-status.is-error .dot {
+  background: var(--delete);
+}
+
+.share-status .btn {
+  margin-left: auto;
+}
+
+.share-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.share-mode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.share-mode b {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.share-mode:hover:not(:disabled) {
+  border-color: var(--line-strong);
+}
+
+.share-mode.is-on {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface));
+  color: var(--ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent);
+}
+
+.share-mode.is-on svg {
+  color: var(--brand);
+}
+
+.share-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .share-label {
@@ -3012,6 +3081,7 @@ kbd {
   color: var(--ink-2);
   font-size: 12.5px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
   user-select: all;
 }
 

@@ -3,12 +3,15 @@ import { createRoot } from "react-dom/client";
 import "@pointking/ui/tokens.css";
 import "./styles.css";
 import { App } from "./App";
-import { shareIdFromLocation, watchDesignerShare } from "./share";
+import { initLocalSharing, shareIdFromLocation, watchDesignerShare } from "./share";
 import { useApp } from "./store";
 
 const shareId = shareIdFromLocation();
 if (shareId) useApp.setState({ mode: "client", ready: true });
-else watchDesignerShare();
+else {
+  watchDesignerShare();
+  initLocalSharing();
+}
 
 if (import.meta.env.DEV) {
   // Dev-only hooks so automated checks (and scripts/screenshots.mjs) can drive

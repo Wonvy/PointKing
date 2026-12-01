@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Globe, Link2, Lock, RefreshCw, Users, X } from "lucide-react";
+import { Copy, Globe, Laptop, Link2, Lock, RefreshCw, Server, Users, X } from "lucide-react";
 import { cx } from "@pointking/ui";
 import { ApiError, type AccessEntry, shareLink } from "../api";
+import { type LocalShareStatus, isDesktop, startLocalSharing, tunnelErrorKey, watchLocalShare } from "../desktop";
 import {
   PREF_DESIGNER_NAME,
   changeShareExpiry,
@@ -24,6 +25,9 @@ const EXPIRY_OPTIONS: { days: number | null; label: "expiry1" | "expiry7" | "exp
 ];
 
 const DAY = 24 * 60 * 60 * 1000;
+const PREF_SHARE_MODE = "pointking2.shareMode";
+
+type Mode = "local" | "server";
 
 function daysFromExpiry(share: { expiresAt: number | null; createdAt: number }): number | null {
   if (share.expiresAt === null) return null;
@@ -40,12 +44,18 @@ async function copyText(value: string): Promise<boolean> {
   }
 }
 
+function isTunnelCode(code: string): boolean {
+  return code.startsWith("tunnel_") || code.startsWith("local_share");
+}
+
 export function ShareDialog() {
   const t = useT();
   const share = useApp((state) => state.currentShare);
   const status = useApp((state) => state.shareStatus);
   const title = useApp((state) => state.currentName);
   const language = useApp((state) => state.language);
+  const desktop = isDesktop();
+  const [mode, setMode] = useState<Mode>(() => (desktop && preferences.get(PREF_SHARE_MODE) !== "server" ? "local" : "server"));
   const [server, setServer] = useState(defaultServer);
   const [inviter, setInviter] = useState(() => preferences.get(PREF_DESIGNER_NAME) ?? "");
   const [expiry, setExpiry] = useState<number | null>(7);
@@ -54,6 +64,7 @@ export function ShareDialog() {
   const [confirmStop, setConfirmStop] = useState(false);
   const [busy, setBusy] = useState(false);
   const [access, setAccess] = useState<AccessEntry[] | null>(null);
+  const [tunnel, setTunnel] = useState<LocalShareStatus | null>(null);
 
   const close = () => useApp.setState({ shareOpen: false });
 
@@ -64,6 +75,8 @@ export function ShareDialog() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  useEffect(() => (desktop ? watchLocalShare(setTunnel, 500) : undefined), [desktop]);
 
   useEffect(() => {
     if (!share || status === "gone") return;
@@ -87,14 +100,19 @@ export function ShareDialog() {
     [language],
   );
 
+  const describe = (cause: unknown): string => {
+    if (cause instanceof ApiError) return t("shareFailed", { message: cause.code === "network" ? t("shareSyncOffline") : cause.code });
+    const message = String((cause as Error)?.message ?? cause);
+    return isTunnelCode(message) ? t(tunnelErrorKey(message)) : t("shareFailed", { message });
+  };
+
   const run = async (task: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     try {
       await task();
     } catch (cause) {
-      const message = cause instanceof ApiError ? (cause.code === "network" ? t("shareSyncOffline") : cause.code) : String((cause as Error)?.message ?? cause);
-      setError(t("shareFailed", { message }));
+      setError(describe(cause));
     } finally {
       setBusy(false);
     }
@@ -102,21 +120,50 @@ export function ShareDialog() {
 
   const create = () =>
     run(async () => {
-      let base: string;
-      try {
-        base = normalizeServer(server);
-      } catch {
-        base = "";
+      let base: string | null = null;
+      if (mode === "server") {
+        try {
+          base = normalizeServer(server);
+        } catch {
+          base = "";
+        }
+        if (!base) {
+          setError(t("shareServerMissing"));
+          return;
+        }
       }
-      if (!base) {
-        setError(t("shareServerMissing"));
-        return;
-      }
+      if (desktop) preferences.set(PREF_SHARE_MODE, mode);
       await createShareForCurrent(base, expiry, inviter.trim(), (done, total) => setProgress({ done, total }));
-      setProgress(null);
     }).finally(() => setProgress(null));
 
   const link = share ? shareLink(share.server, share.id) : "";
+  const downloadMb = tunnel?.downloadBytes ? Math.max(1, Math.round(tunnel.downloadBytes / 1_000_000)) : null;
+
+  /** What the create button says while working. */
+  const busyLabel = (): string | null => {
+    if (progress) return t("shareUploading", { n: progress.done, total: progress.total });
+    if (!busy || mode !== "local") return null;
+    if (tunnel?.state === "downloading") return t("tunnelDownloading", { percent: Math.round((tunnel.progress ?? 0) * 100) });
+    return t("tunnelConnecting");
+  };
+
+  const tunnelLabel = (): string => {
+    switch (tunnel?.state) {
+      case "online":
+        return t("tunnelOnline");
+      case "downloading":
+        return t("tunnelDownloading", { percent: Math.round((tunnel.progress ?? 0) * 100) });
+      case "error":
+        return t(tunnelErrorKey(tunnel.error));
+      case "reconnecting":
+        return t("tunnelReconnecting");
+      default:
+        return t("tunnelConnecting");
+    }
+  };
+
+  const localShared = !!share?.local;
+  const tunnelHealthy = !localShared || tunnel?.state === "online";
 
   return (
     <div className="modal-backdrop" onPointerDown={(event) => event.target === event.currentTarget && close()}>
@@ -131,14 +178,28 @@ export function ShareDialog() {
 
         {share && status !== "gone" ? (
           <div className="share-body">
-            <div className={cx("share-status", status === "offline" && "is-offline")}>
+            <div className={cx("share-status", (status === "offline" || !tunnelHealthy) && "is-offline", tunnel?.state === "error" && localShared && "is-error")}>
               <span className="dot" />
               <b>{t("shareActive")}</b>
               <span>
-                {status === "offline" ? t("shareSyncOffline") : status === "syncing" ? t("shareSyncing") : t("shareSyncOk")}
+                {localShared
+                  ? tunnelLabel()
+                  : status === "offline"
+                    ? t("shareSyncOffline")
+                    : status === "syncing"
+                      ? t("shareSyncing")
+                      : t("shareSyncOk")}
               </span>
-              <small>{new URL(share.server).host}</small>
+              {localShared && tunnel?.state === "error" ? (
+                <button type="button" className="btn sm" onClick={() => void startLocalSharing().catch(() => {})}>
+                  <RefreshCw size={13} />
+                  {t("tunnelRetry")}
+                </button>
+              ) : (
+                <small>{new URL(share.server).host}</small>
+              )}
             </div>
+            {localShared && <p className="share-note">{t("tunnelLocalNote")}</p>}
 
             <label className="share-label">
               <Link2 size={13} />
@@ -212,18 +273,52 @@ export function ShareDialog() {
         ) : (
           <div className="share-body">
             {share && status === "gone" && <p className="share-error">{t("shareGone")}</p>}
-            <label className="share-label" htmlFor="share-server">
-              <Globe size={13} />
-              {t("shareServer")}
-            </label>
-            <input
-              id="share-server"
-              className="share-input"
-              value={server}
-              placeholder="https://pk.yourstudio.cn/"
-              onChange={(event) => setServer(event.target.value)}
-            />
-            <small className="share-hint">{t("shareServerHint")}</small>
+
+            {desktop && (
+              <div className="share-modes" role="radiogroup" aria-label={t("shareTitle")}>
+                {(["local", "server"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === option}
+                    className={cx("share-mode", mode === option && "is-on")}
+                    disabled={busy}
+                    onClick={() => {
+                      setMode(option);
+                      setError(null);
+                    }}
+                  >
+                    {option === "local" ? <Laptop size={16} /> : <Server size={16} />}
+                    <b>{option === "local" ? t("shareModeLocal") : t("shareModeServer")}</b>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {mode === "local" ? (
+              <>
+                <p className="share-note">{t("shareModeLocalHint")}</p>
+                {!tunnel?.installed && downloadMb && <p className="share-note">{t("shareFirstDownload", { size: downloadMb })}</p>}
+              </>
+            ) : (
+              <>
+                {desktop && <p className="share-note">{t("shareModeServerHint")}</p>}
+                <label className="share-label" htmlFor="share-server">
+                  <Globe size={13} />
+                  {t("shareServer")}
+                </label>
+                <input
+                  id="share-server"
+                  className="share-input"
+                  value={server}
+                  placeholder="https://share.example.com/"
+                  onChange={(event) => setServer(event.target.value)}
+                />
+                <small className="share-hint">{t("shareServerHint")}</small>
+              </>
+            )}
+
             <label className="share-label" htmlFor="share-inviter">
               {t("shareInviter")}
             </label>
@@ -232,7 +327,7 @@ export function ShareDialog() {
               className="share-input"
               value={inviter}
               maxLength={40}
-              placeholder="王设计"
+              placeholder={language === "zh" ? "王设计" : "Alex"}
               onChange={(event) => setInviter(event.target.value)}
             />
             <label className="share-label">{t("shareExpiry")}</label>
@@ -286,7 +381,7 @@ export function ShareDialog() {
                 </button>
               )}
               <button type="button" className="btn primary" disabled={busy} onClick={() => void create()}>
-                {progress ? t("shareUploading", { n: progress.done, total: progress.total }) : t("shareCreate")}
+                {busyLabel() ?? t("shareCreate")}
               </button>
             </>
           )}

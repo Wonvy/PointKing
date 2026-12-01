@@ -46,8 +46,10 @@ export interface ShareLink {
   ownerToken: string;
   /** Kept locally so the designer can resend it; the server only has a hash. */
   pin: string;
-  /** Base URL of the share server, ending with "/". */
+  /** Base URL clients open, ending with "/" (for a local share: the current tunnel address). */
   server: string;
+  /** Served by the desktop app itself through a Cloudflare tunnel. */
+  local?: boolean;
   expiresAt: number | null;
   createdAt: number;
 }

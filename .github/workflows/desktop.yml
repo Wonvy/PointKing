@@ -72,6 +72,12 @@ jobs:
 
       - run: npm ci
 
+      - name: Test the built-in share server and tunnel
+        shell: bash
+        run: |
+          npm run build   # the desktop crate embeds apps/web/dist
+          cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked
+
       - name: Build installer
         shell: bash
         env:

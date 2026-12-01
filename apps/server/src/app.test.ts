@@ -179,6 +179,12 @@ describe("share server", () => {
     expect((await app.inject({ url: `/api/shares/${share.id}` })).statusCode).toBe(404);
   });
 
+  it("defaults to 7 days but keeps a never-expiring share", async () => {
+    const { app, clock } = await setup();
+    expect((await createShare(app)).expiresAt).toBe(clock.now + 7 * 24 * 60 * 60 * 1000);
+    expect((await createShare(app, { expiresInDays: null })).expiresAt).toBeNull();
+  });
+
   it("only lets the owner manage the share", async () => {
     const { app } = await setup();
     const share = await createShare(app);

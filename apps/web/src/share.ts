@@ -7,6 +7,7 @@ import type { ShareLink } from "@pointking/library";
 import { audioPeaks, loadDocument } from "@pointking/viewer";
 import * as api from "./api";
 import { applyRemoteAnnotations, getLibrary, onLocalAnnotationChange, refreshDocuments } from "./actions";
+import { isDesktop, localApiBase, startLocalSharing, watchLocalShare } from "./desktop";
 import { ShareSync } from "./shareSync";
 import { PREF_DESIGNER_NAME, maybeStartTour, preferences, requestView, showToast, t, useApp } from "./store";
 
@@ -70,8 +71,13 @@ window.addEventListener("pagehide", () => void sync?.flush());
 
 /* ---------------- designer ---------------- */
 
-function ownerTarget(share: ShareLink): api.ShareTarget {
-  return { server: share.server, id: share.id, ownerToken: share.ownerToken };
+/**
+ * Where the designer's own API calls go: the share server, or, for a share
+ * served from this computer, the desktop app's loopback server (so managing
+ * it never depends on the tunnel).
+ */
+async function ownerTarget(share: ShareLink): Promise<api.ShareTarget> {
+  return { server: share.local ? await localApiBase() : share.server, id: share.id, ownerToken: share.ownerToken };
 }
 
 /** Follows the open document: syncs with its share, if it has one. */
@@ -86,16 +92,73 @@ export function watchDesignerShare(): () => void {
     if (!key) return;
     void getLibrary()
       .getDocument(key)
-      .then((record) => {
+      .then(async (record) => {
         if (run !== generation || !record?.share) return;
         useApp.setState({ currentShare: record.share });
-        startSync(ownerTarget(record.share));
+        const target = await ownerTarget(record.share).catch(() => null);
+        if (run !== generation || !target) return;
+        startSync(target);
+        // Clients can only reach a local share while the tunnel is up.
+        if (record.share.local) void startLocalSharing().catch(() => {});
       });
   });
 }
 
+/**
+ * Desktop only: keeps local shares reachable. Brings the tunnel back after a
+ * restart when any document is shared from this computer, and rewrites their
+ * links when Cloudflare hands out a new address.
+ */
+export function initLocalSharing(): () => void {
+  if (!isDesktop()) return () => {};
+  let resumed = false;
+  const resume = () => {
+    if (resumed || !useApp.getState().documents.some((document) => document.share?.local)) return;
+    resumed = true;
+    void startLocalSharing().catch(() => {});
+  };
+  resume();
+  const unsubscribe = useApp.subscribe((state, previous) => {
+    if (state.documents !== previous.documents) resume();
+  });
+  const unwatch = watchLocalShare((status) => {
+    if (status.state === "online" && status.publicUrl) void followTunnelAddress(status.publicUrl);
+  });
+  return () => {
+    unsubscribe();
+    unwatch();
+  };
+}
+
+let following = Promise.resolve();
+
+/** Points every local share at the tunnel's current address. */
+function followTunnelAddress(url: string): Promise<void> {
+  following = following.then(async () => {
+    const library = getLibrary();
+    let changed = false;
+    for (const document of await library.listDocuments()) {
+      if (document.share?.local && document.share.server !== url) {
+        await library.updateDocument(document.key, { share: { ...document.share, server: url } });
+        changed = true;
+      }
+    }
+    const current = useApp.getState().currentShare;
+    if (current?.local && current.server !== url) useApp.setState({ currentShare: { ...current, server: url } });
+    if (changed) {
+      await refreshDocuments();
+      showToast(t("shareAddressChanged"));
+    }
+  });
+  return following;
+}
+
+/**
+ * Shares the open document. `server` is a share server's base URL, or null to
+ * share from this computer (desktop app: built-in server + Cloudflare tunnel).
+ */
 export async function createShareForCurrent(
-  server: string,
+  server: string | null,
   expiresInDays: number | null,
   inviter: string,
   onProgress: (done: number, total: number) => void,
@@ -118,7 +181,10 @@ export async function createShareForCurrent(
     uploads.push({ key, data: page.data });
   }
 
-  const created = await api.createShare(server, {
+  const local = server === null;
+  const clientBase = local ? (await startLocalSharing()).publicUrl : server;
+  const apiBase = local ? await localApiBase() : server;
+  const created = await api.createShare(apiBase, {
     title: record.name,
     inviter,
     expiresInDays,
@@ -129,23 +195,25 @@ export async function createShareForCurrent(
     id: created.id,
     ownerToken: created.ownerToken,
     pin: created.pin,
-    server,
+    server: clientBase,
+    ...(local ? { local: true } : {}),
     expiresAt: created.expiresAt,
     createdAt: Date.now(),
   };
+  const target = await ownerTarget(share);
   onProgress(0, uploads.length);
   for (const [index, upload] of uploads.entries()) {
-    await api.uploadFile(ownerTarget(share), upload.key, upload.data);
+    await api.uploadFile(target, upload.key, upload.data);
     onProgress(index + 1, uploads.length);
   }
 
-  preferences.set(PREF_SERVER, server);
+  if (!local) preferences.set(PREF_SERVER, server);
   preferences.set(PREF_DESIGNER_NAME, inviter);
   await library.updateDocument(currentKey, { share });
   await refreshDocuments();
   if (useApp.getState().currentKey === currentKey) {
     useApp.setState({ currentShare: share });
-    startSync(ownerTarget(share));
+    startSync(target);
   }
   return share;
 }
@@ -161,7 +229,7 @@ async function saveShare(share: ShareLink | null): Promise<void> {
 export async function rotateSharePin(): Promise<void> {
   const share = useApp.getState().currentShare;
   if (!share) return;
-  const { pin } = await api.rotatePin(ownerTarget(share));
+  const { pin } = await api.rotatePin(await ownerTarget(share));
   await saveShare({ ...share, pin });
   showToast(t("shareCodeChanged"));
 }
@@ -169,7 +237,7 @@ export async function rotateSharePin(): Promise<void> {
 export async function changeShareExpiry(expiresInDays: number | null): Promise<void> {
   const share = useApp.getState().currentShare;
   if (!share) return;
-  const { expiresAt } = await api.setExpiry(ownerTarget(share), expiresInDays);
+  const { expiresAt } = await api.setExpiry(await ownerTarget(share), expiresInDays);
   await saveShare({ ...share, expiresAt });
 }
 
@@ -177,7 +245,7 @@ export async function stopSharing(): Promise<void> {
   const share = useApp.getState().currentShare;
   if (!share) return;
   try {
-    await api.stopShare(ownerTarget(share));
+    await api.stopShare(await ownerTarget(share));
   } catch (error) {
     // Already gone on the server: forget it locally anyway.
     if (!(error instanceof api.ApiError && (error.status === 404 || error.status === 410))) throw error;
@@ -193,10 +261,10 @@ export async function forgetShare(): Promise<void> {
   await saveShare(null);
 }
 
-export function fetchAccessLog(): Promise<api.AccessEntry[]> {
+export async function fetchAccessLog(): Promise<api.AccessEntry[]> {
   const share = useApp.getState().currentShare;
-  if (!share) return Promise.resolve([]);
-  return api.accessLog(ownerTarget(share)).then((result) => result.access);
+  if (!share) return [];
+  return (await api.accessLog(await ownerTarget(share))).access;
 }
 
 export function shareMessage(share: ShareLink, title: string, language: "zh" | "en"): string {
