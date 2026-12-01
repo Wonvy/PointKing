@@ -42,7 +42,7 @@ npm run desktop:build  # 打包桌面端
 
 [.github/workflows/desktop.yml](.github/workflows/desktop.yml) 会在 GitHub 上打出两个安装包：macOS 通用版 `.dmg`（Apple 芯片和 Intel 都能用）和 Windows `-setup.exe`。
 
-- 发正式版：改好代码后打一个版本标签并推上去，安装包的版本号取自标签。大约十几分钟后，仓库的 Releases 里会出现一个草稿，检查后点“发布”即可。
+- 发正式版：改好代码后打一个版本标签并推上去，安装包的版本号取自标签。大约 5–15 分钟后，仓库的 [Releases](https://github.com/Wonvy/PointKing/releases) 里会自动发布这个版本，附带两个安装包。`v0.2.0-beta.1` 这类标签会标成预发布。
 
   ```bash
   git tag v0.2.0
