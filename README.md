@@ -1,228 +1,187 @@
+<div align="center">
+
+<img src="apps/desktop/branding/app-icon.png" width="116" alt="PointKing icon">
+
 # PointKing
 
-Language: [中文](#中文) | [English](#english)
+**Mark up designs. Share them with clients. Keep every change on record.**
 
-## PointKing 2.0（开发中）
+[![Latest release](https://img.shields.io/github/v/release/Wonvy/PointKing?style=flat-square&color=ff5a12&label=release)](https://github.com/Wonvy/PointKing/releases/latest) [![Desktop installers](https://img.shields.io/github/actions/workflow/status/Wonvy/PointKing/desktop.yml?style=flat-square&label=installers)](https://github.com/Wonvy/PointKing/actions/workflows/desktop.yml) ![macOS and Windows](https://img.shields.io/badge/macOS%20%C2%B7%20Windows-14161b?style=flat-square)
 
-2.0 正在重写为 TypeScript monorepo：设计师用 Tauri 桌面端（macOS / Windows），客户用浏览器。旧版（根目录的 `index.html`、`script.js`、`server.mjs`）在新版上线前保持原样可用。
+**English** · [简体中文](README.zh-CN.md)
 
-```text
-apps/web        标注界面（React + Vite），浏览器和桌面端共用
-apps/desktop    Tauri 2 桌面外壳
-apps/server     分享服务器（Fastify）：链接 + 6 位访问码、文件、标注同步
-packages/annotate  标注数据模型、几何计算、旧数据转换
-packages/library   本地文件库（IndexedDB）与旧版数据迁移
-packages/viewer    PDF / 图片页面加载与渲染
-packages/ui        设计 tokens
-packages/i18n      中英文文案
+</div>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/workspace-dark.webp">
+  <img src="docs/images/en/workspace.webp" alt="PointKing: a poster with five numbered annotations and the annotation list beside it">
+</picture>
+
+PointKing is a small desktop app for designers. Drop in an image, PDF or video, mark exactly what should change, and send your client a link with a 6-digit code. They review in any browser — no account, nothing to install — and every note syncs both ways.
+
+<table>
+<tr>
+<td width="33%" valign="top"><b>✏️ Annotate</b><br>Click a spot or drag a box. Each note is a <i>suggestion</i>, a text <i>edit</i> (old → new) or a <i>delete</i>.</td>
+<td width="33%" valign="top"><b>🔗 Share</b><br>A private link plus a 6-digit code. Your client adds notes too; both sides stay in sync.</td>
+<td width="33%" valign="top"><b>🗂️ Record</b><br>Every note keeps who wrote it and when, per page or per video frame.</td>
+</tr>
+</table>
+
+## Download
+
+| | Installer | Requires |
+|---|---|---|
+| **macOS** | `PointKing_<version>_universal.dmg` | macOS 12+, Apple Silicon or Intel |
+| **Windows** | `PointKing_<version>_x64-setup.exe` | Windows 10 or 11 (64-bit) |
+
+**[→ Get the latest release](https://github.com/Wonvy/PointKing/releases/latest)**
+
+Clients don't need either: they open your share link in a browser. The installers follow your system language (English or Chinese), and so does the app.
+
+<details>
+<summary><b>First launch shows a security warning?</b></summary>
+<br>
+
+The installers are not code-signed yet, so the system asks once:
+
+- **macOS** — open PointKing, then go to *System Settings → Privacy & Security* and click **Open Anyway**.
+- **Windows** — when SmartScreen appears, click **More info → Run anyway**.
+
+</details>
+
+## A closer look
+
+### Notes that say exactly what to change
+
+Pick a kind, write the note, press Enter. Text edits show the old and new wording side by side, so nobody has to guess.
+
+<img src="docs/images/en/editor.webp" alt="The note editor showing a text edit from $5.80 to $5.50">
+
+### Frame-accurate video review
+
+Pause anywhere and mark the frame — or comment on the whole shot. Notes sit on the timeline above the audio waveform; click one to jump straight to it.
+
+<img src="docs/images/en/video.webp" alt="A video with a note pinned at 00:03.4 and markers on the waveform timeline">
+
+### Share with a link and a 6-digit code
+
+Choose how long the link lasts, copy one ready-made message, and send it. You can change the code at any time (everyone who already opened the link has to enter the new one), see who opened it, or stop sharing.
+
+<img src="docs/images/en/share.webp" alt="The share dialog with the link, the 6-digit access code and expiry options">
+
+### Your client reviews in the browser
+
+They enter the code and their name, then see the design with all notes — and add their own. Each card shows who wrote it.
+
+<p align="center">
+  <img src="docs/images/en/client-gate.webp" width="49%" alt="The client's access-code page">
+  <img src="docs/images/en/client-review.webp" width="49%" alt="The client's review page with synced notes">
+</p>
+
+### A quick tour for first-timers
+
+The first time someone opens a design, a six-step walkthrough shows where everything is. **Help** (or <kbd>?</kbd>) brings it back.
+
+<img src="docs/images/en/onboarding.webp" alt="Step 2 of the walkthrough pointing at the Annotate tool">
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| <kbd>T</kbd> / <kbd>V</kbd> | Annotate / View |
+| Click · Drag | Pin a point · Box an area |
+| <kbd>Enter</kbd> / <kbd>Esc</kbd> | Submit / cancel a note |
+| <kbd>Delete</kbd> · <kbd>⌘</kbd> <kbd>Z</kbd> | Remove the selected note · Undo |
+| <kbd>⌘</kbd> + scroll · <kbd>Space</kbd> + drag | Zoom · Pan |
+| <kbd>Z</kbd> · <kbd>1</kbd>–<kbd>4</kbd> | Magnifier · Its zoom level |
+| <kbd>Space</kbd> | Play / pause (video) |
+| <kbd>⌘</kbd> <kbd>V</kbd> | Paste a screenshot as a new page |
+| <kbd>?</kbd> | Help |
+
+Use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd> on Windows.
+
+## Host your own share server
+
+Sharing needs a small server your clients can reach. It serves both the review page and the API, and deletes shared files when a link expires or you stop sharing.
+
+```bash
+npm ci
+npm run build          # builds the web app the server hands to clients
+npm run server:start   # http://localhost:8787
 ```
 
-需要 Node 22.13+；桌面端还需要 Rust。
+Put it behind HTTPS (a reverse proxy or a tunnel) and enter that address in the app's **Share** dialog — or bake it into the installers with the `PK_SERVER` repository variable.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` / `HOST` | `8787` / `0.0.0.0` | Where the server listens |
+| `DATA_DIR` | `apps/server/data` | Shared files and records |
+| `POINTKING_SECRET` | generated in `DATA_DIR` | Signs client sessions |
+| `MAX_UPLOAD_BYTES` | 1 GB | Largest file you can share |
+
+**How the code is protected:** links are 128-bit random; the server stores only hashes of the code and of your owner token; 5 wrong codes in a row lock the link for 15 minutes, 20 freeze it, and each IP gets at most 10 tries a minute.
+
+## Development
+
+Requires Node 22.13+; the desktop app also needs Rust.
 
 ```bash
 npm install
-npm run dev            # 浏览器打开 http://localhost:5173
-npm run server         # 分享服务器（另开一个终端），开发时 /api 自动转到 8787
-npm test               # 单元测试
-npm run typecheck      # 类型检查
-npm run desktop:dev    # 桌面端开发模式
-npm run desktop:build  # 打包桌面端
+npm run dev            # web app at http://localhost:5173
+npm run server         # share server (second terminal); /api is proxied in dev
+npm test               # unit tests
+npm run typecheck
+npm run desktop:dev    # desktop app in dev mode
+npm run desktop:build  # build the installer for this machine
 ```
 
-### 分享给客户（P1）
+<details>
+<summary><b>Project layout</b></summary>
 
-设计师打开文件后点右上角“分享”，填上服务器地址、自己的称呼和有效期，就会得到一个链接和 6 位访问码，可一键复制成一段话发给客户。客户用浏览器打开链接、输入访问码和称呼后，就能看图、加标注；双方的标注约 4 秒内互相同步，卡片上会显示是谁写的。
+```text
+apps/web            The app UI (React + Vite), shared by browser and desktop
+apps/desktop        Tauri 2 desktop shell, icons and installer artwork
+apps/server         Share server (Fastify): links, access codes, files, sync
+packages/annotate   Annotation model, geometry, sync merge, 1.x import
+packages/library    Local file library (IndexedDB) and 1.x migration
+packages/viewer     PDF, image and video loading and rendering
+packages/ui         Design tokens
+packages/i18n       English and Chinese text
+scripts             Brand-asset and screenshot generators
+```
 
-- 访问码：连续输错 5 次锁 15 分钟，累计输错 20 次冻结，同一 IP 每分钟最多试 10 次。“换一个”会让所有已进入的客户回到访问码页。
-- 链接本身不可猜（128 位随机），服务器只保存访问码和设计师令牌的哈希。
-- 正式部署：`npm run build` 后 `npm run server:start`，服务器在 8787 端口同时提供网页和接口；放到 HTTPS 反向代理或内网穿透后面即可外网访问。可用环境变量 `PORT`、`HOST`、`DATA_DIR`（默认 `apps/server/data`）、`POINTKING_SECRET`（不填会自动生成并保存在数据目录）、`MAX_UPLOAD_BYTES`。
-- 还没做：桌面端“一键外网”中转、局域网直连、手机端布局、版本管理。
+</details>
 
-### 安装包（GitHub Actions 自动生成）
+<details>
+<summary><b>Releasing</b></summary>
 
-[.github/workflows/desktop.yml](.github/workflows/desktop.yml) 会在 GitHub 上打出两个安装包：macOS 通用版 `.dmg`（Apple 芯片和 Intel 都能用）和 Windows `-setup.exe`。
-
-- 发正式版：改好代码后打一个版本标签并推上去，安装包的版本号取自标签。大约 5–15 分钟后，仓库的 [Releases](https://github.com/Wonvy/PointKing/releases) 里会自动发布这个版本，附带两个安装包。`v0.2.0-beta.1` 这类标签会标成预发布。
-
-  ```bash
-  git tag v0.2.0
-  git push origin v0.2.0
-  ```
-
-- 日常构建：合并到 main、或 PR 改动了应用代码时也会自动打包，在 Actions 里对应那次运行的页面底部下载（保留 30 天）。也可以在 Actions → Desktop installers → Run workflow 手动触发（这个按钮要等工作流合并进 main 后才出现）。
-- 预填分享服务器：在仓库 Settings → Secrets and variables → Actions → Variables 里加一个 `PK_SERVER`（例如 `https://pk.yourstudio.cn/`），打出来的安装包会默认用这个地址分享。
-- 目前没有代码签名，第一次打开会被系统拦一下：
-  - macOS：双击后提示无法验证开发者，到“系统设置 → 隐私与安全性”底部点“仍要打开”。
-  - Windows：SmartScreen 提示时点“更多信息 → 仍要运行”。
-  - 想去掉这一步，需要 Apple Developer 账号（公证）和 Windows 代码签名证书，之后在工作流里加上对应的密钥即可。
-
-迁移进度见 [docs/p0-parity.md](docs/p0-parity.md)，整体方案见 [docs/pointking-2-proposal.html](docs/pointking-2-proposal.html)。
-
-## 中文
-
-PointKing 是一个面向设计稿、图片和 PDF 的本地批注工作台。它运行在浏览器中，支持多文档管理、画布缩放、矩形批注、图片粘贴和局域网手机调试。
-
-### 功能
-
-- 导入 PDF、PNG、JPG 文件进行批注
-- 支持多个文档，左侧文件列表可切换、重命名和删除
-- 支持新建空白画布，并在启动页添加文件或粘贴图片
-- 支持 `Ctrl+V` 将剪贴板图片追加到当前文档末尾
-- 支持矩形批注、意见输入、参考图片粘贴和右侧批注列表
-- 支持画布缩放、底部缩放滑块和批注详细引线显示
-- 支持中英文界面切换
-- 支持局域网访问，方便手机端调试
-
-### 快速启动
+Push a version tag. GitHub Actions builds both installers and publishes them as a release; tags such as `v0.2.0-beta.1` become pre-releases.
 
 ```bash
-node server.mjs
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
-默认地址：
+Pushes to `main` (and pull requests that touch the app) also build both installers, available from the workflow run for 30 days.
 
-```text
-http://127.0.0.1:8081
-```
+</details>
 
-局域网调试时，使用当前电脑的局域网 IP 访问：
+<details>
+<summary><b>Regenerating artwork and screenshots</b></summary>
 
-```text
-http://你的局域网IP:8081
-```
-
-例如：
-
-```text
-http://192.168.2.228:8081
-```
-
-也可以通过环境变量修改端口和监听地址：
+Both scripts use a local Chrome, Edge or Chromium.
 
 ```bash
-PORT=8082 HOST=0.0.0.0 node server.mjs
+npm run brand         # app icon, Windows installer art, macOS DMG background
+npm run screenshots   # the README images, in English and Chinese (needs dev + server running)
 ```
 
-Windows PowerShell：
+</details>
 
-```powershell
-$env:PORT=8082
-$env:HOST="0.0.0.0"
-node server.mjs
-```
+## Status
 
-### 常用操作
+PointKing 2.0 is a rewrite in progress — see the [feature checklist](docs/p0-parity.md) and the [plan](docs/pointking-2-proposal.html). Not done yet: code signing, LAN direct connection, a phone layout and file versions.
 
-- `T`：切换到批注工具
-- `V`：切换到移动工具
-- `Z`：切换到放大镜工具
-- `Space`：临时抓手移动画布
-- `Ctrl+V`：在画板外粘贴图片到当前文档
-- `+` / `-`：调整放大镜倍率
-- `1` / `2` / `3` / `4`：快速切换放大镜倍率
-- 双击画布：添加点批注
-- 拖拽画布区域：添加矩形批注
-
-### 目录结构
-
-```text
-.
-├── index.html
-├── script.js
-├── styles.css
-├── server.mjs
-└── vendor/
-```
-
-### 开发说明
-
-项目当前不依赖构建步骤，修改 `index.html`、`script.js` 或 `styles.css` 后刷新浏览器即可。`server.mjs` 会为静态资源添加 `Cache-Control: no-store`，便于本地和局域网调试。
-
-## English
-
-PointKing is a local review workspace for images and PDFs. It runs in the browser and supports multi-document review, canvas zooming, rectangle annotations, clipboard image paste, and LAN mobile debugging.
-
-### Features
-
-- Import PDF, PNG, and JPG files for review
-- Manage multiple documents from the left file list
-- Rename, switch, and delete documents
-- Create a blank board and add files from the startup view
-- Paste clipboard images with `Ctrl+V` and append them to the current document
-- Create rectangle annotations with notes and reference images
-- Review annotations from the right-side comments panel
-- Zoom the canvas with the bottom slider
-- Show detailed annotation callouts for export-friendly review images
-- Switch the interface between Chinese and English
-- Access the app from other devices on the same LAN
-
-### Quick Start
-
-```bash
-node server.mjs
-```
-
-Default local URL:
-
-```text
-http://127.0.0.1:8081
-```
-
-For LAN debugging, open the app with your computer's LAN IP:
-
-```text
-http://your-lan-ip:8081
-```
-
-Example:
-
-```text
-http://192.168.2.228:8081
-```
-
-You can also change the port and host with environment variables:
-
-```bash
-PORT=8082 HOST=0.0.0.0 node server.mjs
-```
-
-Windows PowerShell:
-
-```powershell
-$env:PORT=8082
-$env:HOST="0.0.0.0"
-node server.mjs
-```
-
-### Shortcuts
-
-- `T`: annotation tool
-- `V`: move tool
-- `Z`: magnifier tool
-- `Space`: temporary hand-pan mode
-- `Ctrl+V`: paste a clipboard image into the current document
-- `+` / `-`: adjust magnifier scale
-- `1` / `2` / `3` / `4`: switch magnifier scale quickly
-- Double-click the canvas: add a point annotation
-- Drag on the canvas: create a rectangle annotation
-
-### Project Structure
-
-```text
-.
-├── index.html
-├── script.js
-├── styles.css
-├── server.mjs
-└── vendor/
-```
-
-### Development
-
-There is no build step at the moment. Edit `index.html`, `script.js`, or `styles.css`, then refresh the browser. `server.mjs` serves static files with `Cache-Control: no-store`, which makes local and LAN debugging easier.
-
-### Live sharing
-
-Use **Export → Create share link** to upload the current source file and create a unique collaboration URL. Participants can see live pointers and synchronize annotations, zoom/pan state, and video playback. The server deletes each shared session and its uploaded file 24 hours after creation.
-
-Live sharing requires `server.mjs`; a static-file-only host cannot provide uploads or server-sent events. Production reverse proxies should disable buffering for the PointKing route and allow request bodies up to the configured `SHARE_MAX_UPLOAD_BYTES` value.
+The original 1.x app still lives at the repository root; its docs moved to [docs/legacy-1.x.md](docs/legacy-1.x.md).

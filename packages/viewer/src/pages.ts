@@ -349,12 +349,13 @@ export async function createThumbnail(source: PageSource, maxSize = 240): Promis
 
 /** "01:05.3" (or "1:02:05.3" past an hour), like the legacy player. */
 export function formatVideoTime(seconds: number): string {
-  const safe = Math.max(0, Number(seconds) || 0);
-  const total = Math.floor(safe);
+  // Count in tenths first: 1.4 * 10 is 13.999…, which would show as 1.3.
+  const tenths = Math.floor(Math.max(0, Number(seconds) || 0) * 10 + 1e-6);
+  const total = Math.floor(tenths / 10);
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const secs = total % 60;
-  const tenth = Math.floor((safe - total) * 10);
+  const tenth = tenths % 10;
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${hours ? `${hours}:${pad(minutes)}` : pad(minutes)}:${pad(secs)}.${tenth}`;
 }

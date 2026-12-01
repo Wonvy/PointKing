@@ -12,7 +12,9 @@
     "test": "vitest run",
     "test:legacy": "node --test \"tests/*.test.mjs\"",
     "desktop:dev": "npm run tauri -w @pointking/desktop -- dev",
-    "desktop:build": "npm run tauri -w @pointking/desktop -- build"
+    "desktop:build": "npm run tauri -w @pointking/desktop -- build",
+    "brand": "node scripts/render-brand.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "devDependencies": {
     "fake-indexeddb": "6.2.8",

@@ -232,7 +232,7 @@ const en: Record<MessageKey, string> = {
   pasteImageHint: "Paste images as references",
   removeImage: "Remove image",
   page: "Page {n}",
-  pages: "{n} pages",
+  pages: "{n} page|{n} pages",
   emptyList: "No annotations yet. Switch to Annotate, then click or drag on the page.",
   noMatches: "No matching annotations",
   deleteFile: "Delete file",
@@ -241,7 +241,7 @@ const en: Record<MessageKey, string> = {
   pasted: "Image added",
   unsupported: "This file type isn't supported. Use PDF, PNG or JPG.",
   videoPending: "Video annotation is still being migrated. Open videos in the previous version for now.",
-  migrated: "Imported {n} files from the previous version",
+  migrated: "Imported {n} file from the previous version|Imported {n} files from the previous version",
   loadFailed: "Couldn't open the file: {message}",
   pasteShortcut: "Press ⌘V or Ctrl+V to paste an image",
   noClipboardImage: "There is no image on the clipboard",
@@ -320,13 +320,13 @@ const en: Record<MessageKey, string> = {
   rename: "Rename",
   selectedCount: "{n} selected",
   deleteSelected: "Delete",
-  confirmDeleteSelected: "Delete {n} files",
+  confirmDeleteSelected: "Delete {n} file|Delete {n} files",
   clearSelection: "Cancel",
   multiSelectHint: "⌘ or Shift-click to select several",
   boardEmptyTitle: "Blank board",
   boardEmptyHint: "Drop images or press ⌘V to paste screenshots; each one becomes a page.",
   chooseImages: "Choose images",
-  addedPages: "Added {n} pages",
+  addedPages: "Added {n} page|Added {n} pages",
   magnifier: "Magnifier",
   magnifierOn: "Magnifier on: shows while you drag or hold; press 1–4 to change zoom",
   magnifierOff: "Magnifier off",
@@ -374,7 +374,7 @@ const en: Record<MessageKey, string> = {
   gatePin: "Enter the 6-digit access code",
   gateName: "Your name, e.g. Lin",
   gateEnter: "Open",
-  gateWrong: "Wrong code. {n} tries left",
+  gateWrong: "Wrong code. {n} try left|Wrong code. {n} tries left",
   gateLocked: "Too many wrong codes. Try again in {minutes} min",
   gateFrozen: "This link is frozen after too many wrong codes. Ask the designer for a new code.",
   gateTooFast: "Too many attempts. Try again in {seconds}s",
@@ -391,9 +391,16 @@ const en: Record<MessageKey, string> = {
 const dictionaries: Record<Language, Record<MessageKey, string>> = { zh, en };
 
 export function translate(language: Language, key: MessageKey, vars?: Record<string, string | number>): string {
-  const template = dictionaries[language][key] ?? zh[key];
+  const template = pluralForm(dictionaries[language][key] ?? zh[key], vars?.n);
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match));
+}
+
+/** "{n} page|{n} pages": the first form when n is 1, the second otherwise. */
+function pluralForm(template: string, n: string | number | undefined): string {
+  const bar = template.indexOf("|");
+  if (bar < 0) return template;
+  return n === 1 ? template.slice(0, bar) : template.slice(bar + 1);
 }
 
 export function detectLanguage(preferred?: string | null): Language {

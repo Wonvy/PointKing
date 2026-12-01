@@ -28,6 +28,12 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Wonvy",
+    "copyright": "© 2026 Wonvy",
+    "homepage": "https://github.com/Wonvy/PointKing",
+    "category": "GraphicsAndDesign",
+    "shortDescription": "Annotate designs, share them with clients and keep a record of every change.",
+    "longDescription": "PointKing lets designers annotate images, PDFs and videos, share them with clients through a link and a 6-digit code, and review feedback together as it syncs both ways.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -38,7 +44,24 @@
     ],
     "macOS": {
       "minimumSystemVersion": "12.0",
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "dmg": {
+        "background": "installer/dmg-background.tiff",
+        "windowSize": { "width": 660, "height": 400 },
+        "appPosition": { "x": 170, "y": 190 },
+        "applicationFolderPosition": { "x": 490, "y": 190 }
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "SimpChinese"],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "installer/nsis-header.bmp",
+        "sidebarImage": "installer/nsis-sidebar.bmp",
+        "startMenuFolder": "PointKing"
+      }
     }
   }
 }
