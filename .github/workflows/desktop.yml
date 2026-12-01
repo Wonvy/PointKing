@@ -138,6 +138,13 @@ jobs:
           path: installers
           merge-multiple: true
 
+      # The macOS artifact keeps bundle/dmg and bundle/macos as sub-folders.
+      - name: Collect the installers in one folder
+        run: |
+          find installers -mindepth 2 -type f -exec mv -t installers {} +
+          find installers -mindepth 1 -type d -empty -delete
+          ls -la installers
+
       - name: Release notes from the tag message
         env:
           GH_TOKEN: ${{ github.token }}
@@ -191,6 +198,11 @@ jobs:
           # v1.2.0-beta.1 and similar are marked as pre-releases.
           prerelease=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease=(--prerelease); fi
+          # A failed earlier attempt can leave a draft behind; start clean.
+          if [[ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)" == "true" ]]; then
+            echo "Removing the draft left by an earlier attempt"
+            gh release delete "$GITHUB_REF_NAME" --yes
+          fi
           # The tag message comes first; GitHub appends the list of changes.
           gh release create "$GITHUB_REF_NAME" installers/* \
             --verify-tag \
