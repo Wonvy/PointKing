@@ -12,8 +12,8 @@
 # Settings > Secrets and variables > Actions:
 # - Secret TAURI_SIGNING_PRIVATE_KEY (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD if
 #   the key has one): signs update packages so installed apps can update
-#   themselves. Without it the installers still build, but releases carry no
-#   update manifest (latest.json).
+#   themselves. Without it the installers still build, but latest.json lists
+#   no downloads, so installed apps can't update to that release.
 # - Variable PK_SERVER (optional) pre-fills the share server address.
 name: Desktop installers
 
@@ -169,17 +169,18 @@ jobs:
               if os.path.exists(setup + ".sig"):
                   platforms["windows-x86_64"] = entry(setup)
           if not platforms:
-              print("::warning::No signed update packages; skipping latest.json")
-          else:
-              manifest = {
-                  "version": tag.removeprefix("v"),
-                  "notes": open("notes.md").read().strip(),
-                  "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                  "platforms": platforms,
-              }
-              with open("installers/latest.json", "w") as out:
-                  json.dump(manifest, out, ensure_ascii=False, indent=2)
-              print("latest.json for", ", ".join(sorted(platforms)))
+              # Still publish the version: apps on this version then report "up to date"
+              # instead of a failed check, though older apps can't install it.
+              print("::warning::No signed update packages (TAURI_SIGNING_PRIVATE_KEY not set); latest.json lists no downloads")
+          manifest = {
+              "version": tag.removeprefix("v"),
+              "notes": open("notes.md").read().strip(),
+              "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "platforms": platforms,
+          }
+          with open("installers/latest.json", "w") as out:
+              json.dump(manifest, out, ensure_ascii=False, indent=2)
+          print("latest.json for", ", ".join(sorted(platforms)) or "no platforms")
           PY
 
       - name: Publish the release with the installers
