@@ -2,12 +2,19 @@
 #
 # - Push a tag like v0.2.0: builds both installers with that version and
 #   publishes them as a GitHub Release (v0.2.0-beta.1 becomes a pre-release).
+#   The tag message becomes the release notes, which the app shows in its
+#   update dialog: `git tag -a v0.2.0 -F notes.md` (optionally with
+#   "## 中文" and "## English" sections; the app shows the user's language).
 # - Push to main, or a pull request that touches the app: builds both
 #   installers and keeps them as downloadable run artifacts.
 # - Actions tab > "Desktop installers" > Run workflow: same as above, on demand.
 #
-# Optional repository variable PK_SERVER (Settings > Secrets and variables >
-# Actions > Variables) pre-fills the share server address in the app.
+# Settings > Secrets and variables > Actions:
+# - Secret TAURI_SIGNING_PRIVATE_KEY (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD if
+#   the key has one): signs update packages so installed apps can update
+#   themselves. Without it the installers still build, but releases carry no
+#   update manifest (latest.json).
+# - Variable PK_SERVER (optional) pre-fills the share server address.
 name: Desktop installers
 
 on:
@@ -44,14 +51,19 @@ jobs:
           - name: macOS (Apple Silicon + Intel)
             os: macos-latest
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-            build-args: --target universal-apple-darwin --bundles dmg
-            output: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            build-args: --target universal-apple-darwin --bundles app,dmg
+            output: |
+              apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+              apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
+              apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
             artifact: PointKing-macOS
           - name: Windows (x64)
             os: windows-latest
             rust-targets: ""
             build-args: --bundles nsis
-            output: apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            output: |
+              apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+              apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
             artifact: PointKing-Windows
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -82,19 +94,28 @@ jobs:
         shell: bash
         env:
           VITE_PK_SERVER: ${{ vars.PK_SERVER }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          # On a version tag, stamp the installer with the tag's version.
-          config="$RUNNER_TEMP/tauri.ci.json"
+          # On a version tag, stamp the app (and the version it shows) with the tag's version.
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             version="${GITHUB_REF_NAME#v}"
             if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
               echo "::error::Tag $GITHUB_REF_NAME is not a version like v1.2.3"
               exit 1
             fi
-            printf '{ "version": "%s" }\n' "$version" > "$config"
-          else
-            echo '{}' > "$config"
+            export APP_VERSION="$version" VITE_APP_VERSION="$version"
           fi
+          if [[ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set, so no update packages are built; installed apps won't see this release as an update."
+          fi
+          config="$RUNNER_TEMP/tauri.ci.json"
+          node -e '
+            const config = {};
+            if (process.env.APP_VERSION) config.version = process.env.APP_VERSION;
+            if (process.env.TAURI_SIGNING_PRIVATE_KEY) config.bundle = { createUpdaterArtifacts: true };
+            require("fs").writeFileSync(process.argv[1], JSON.stringify(config));
+          ' "$config"
           npm run desktop:build -- --ci ${{ matrix.build-args }} --config "$config"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -117,6 +138,50 @@ jobs:
           path: installers
           merge-multiple: true
 
+      - name: Release notes from the tag message
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ref=$(gh api "repos/$GH_REPO/git/ref/tags/$GITHUB_REF_NAME")
+          if [[ "$(jq -r .object.type <<<"$ref")" == "tag" ]]; then
+            gh api "repos/$GH_REPO/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message > notes.md
+          fi
+          touch notes.md
+
+      - name: Update manifest for the in-app updater
+        env:
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import datetime, glob, json, os
+          tag = os.environ["GITHUB_REF_NAME"]
+          base = f"https://github.com/{os.environ['GH_REPO']}/releases/download/{tag}/"
+          def entry(path):
+              with open(path + ".sig") as signature:
+                  return {"signature": signature.read().strip(), "url": base + os.path.basename(path)}
+          platforms = {}
+          for app in glob.glob("installers/*.app.tar.gz"):
+              if os.path.exists(app + ".sig"):
+                  # One universal build serves both Apple Silicon and Intel Macs.
+                  platforms["darwin-aarch64"] = platforms["darwin-x86_64"] = entry(app)
+          for setup in glob.glob("installers/*-setup.exe"):
+              if os.path.exists(setup + ".sig"):
+                  platforms["windows-x86_64"] = entry(setup)
+          if not platforms:
+              print("::warning::No signed update packages; skipping latest.json")
+          else:
+              manifest = {
+                  "version": tag.removeprefix("v"),
+                  "notes": open("notes.md").read().strip(),
+                  "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                  "platforms": platforms,
+              }
+              with open("installers/latest.json", "w") as out:
+                  json.dump(manifest, out, ensure_ascii=False, indent=2)
+              print("latest.json for", ", ".join(sorted(platforms)))
+          PY
+
       - name: Publish the release with the installers
         env:
           GH_TOKEN: ${{ github.token }}
@@ -125,8 +190,10 @@ jobs:
           # v1.2.0-beta.1 and similar are marked as pre-releases.
           prerelease=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease=(--prerelease); fi
+          # The tag message comes first; GitHub appends the list of changes.
           gh release create "$GITHUB_REF_NAME" installers/* \
             --verify-tag \
             --title "PointKing $GITHUB_REF_NAME" \
+            --notes-file notes.md \
             --generate-notes \
             "${prerelease[@]}"

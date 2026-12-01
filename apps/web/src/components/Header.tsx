@@ -1,4 +1,4 @@
-import { CircleHelp, Cloud, CloudOff, Moon, Share2, Sun } from "lucide-react";
+import { ArrowUpCircle, CircleHelp, Cloud, CloudOff, Moon, Share2, Sun } from "lucide-react";
 import { cx } from "@pointking/ui";
 import { PREF_LANGUAGE, PREF_THEME, preferences, useApp, useT } from "../store";
 import { HelpMenu } from "./HelpMenu";
@@ -15,6 +15,8 @@ export function Header() {
   const hasDocument = useApp((state) => state.loaded !== null);
   const shared = useApp((state) => state.currentShare !== null);
   const shareStatus = useApp((state) => state.shareStatus);
+  const version = useApp((state) => state.appVersion);
+  const update = useApp((state) => state.update);
 
   const isDark =
     theme === "dark" || (theme === "system" && globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches);
@@ -24,6 +26,17 @@ export function Header() {
       <div className="wordmark">
         <img src="./favicon.svg" alt="" />
         <b>PointKing</b>
+        {version && (
+          <span className="app-version" title={t("version", { version })}>
+            v{version}
+          </span>
+        )}
+        {update && (
+          <button type="button" className="update-pill" onClick={() => useApp.setState({ updateOpen: true })}>
+            <ArrowUpCircle size={13} />
+            {t("updatePill", { version: `v${update.version}` })}
+          </button>
+        )}
       </div>
       <nav className="crumbs" aria-label="breadcrumb">
         {mode === "client" ? (

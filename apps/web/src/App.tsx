@@ -5,6 +5,7 @@ import { CanvasHint } from "./components/CanvasHint";
 import { Gate } from "./components/Gate";
 import { Magnifier } from "./components/Magnifier";
 import { ShareDialog } from "./components/ShareDialog";
+import { UpdateDialog } from "./components/UpdateDialog";
 import { PanelEdges } from "./components/PanelEdges";
 import { Header } from "./components/Header";
 import { Onboarding } from "./components/Onboarding";
@@ -23,6 +24,7 @@ export function App({ shareId = null }: { shareId?: string | null }) {
   const isClient = shareId !== null;
   const entered = useApp((state) => state.client !== null);
   const shareOpen = useApp((state) => state.shareOpen);
+  const updateOpen = useApp((state) => state.updateOpen);
   const theme = useApp((state) => state.theme);
   const language = useApp((state) => state.language);
   const toast = useApp((state) => state.toast);
@@ -182,6 +184,7 @@ export function App({ shareId = null }: { shareId?: string | null }) {
       </div>
       <Magnifier />
       {shareOpen && !isClient && <ShareDialog />}
+      {updateOpen && !isClient && <UpdateDialog />}
       <Onboarding />
       {dragging && (
         <div className="drop-overlay" aria-hidden="true">

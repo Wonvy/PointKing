@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PointKing",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.pointking.desktop",
   "build": {
     "devUrl": "http://localhost:5173",
@@ -47,20 +47,44 @@
       "signingIdentity": "-",
       "dmg": {
         "background": "installer/dmg-background.tiff",
-        "windowSize": { "width": 660, "height": 400 },
-        "appPosition": { "x": 170, "y": 190 },
-        "applicationFolderPosition": { "x": 490, "y": 190 }
+        "windowSize": {
+          "width": 660,
+          "height": 400
+        },
+        "appPosition": {
+          "x": 170,
+          "y": 190
+        },
+        "applicationFolderPosition": {
+          "x": 490,
+          "y": 190
+        }
       }
     },
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["English", "SimpChinese"],
+        "languages": [
+          "English",
+          "SimpChinese"
+        ],
         "displayLanguageSelector": false,
         "installerIcon": "icons/icon.ico",
         "headerImage": "installer/nsis-header.bmp",
         "sidebarImage": "installer/nsis-sidebar.bmp",
         "startMenuFolder": "PointKing"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhBQUU2QTNDOEFFMDFBNDEKUldSQkd1Q0tQR3F1aXFESTBuSHpVWEVWRzZ3dWlabmwraUJDVzBkelhLd0o1OUJVaWl1VEpEM3MK",
+      "endpoints": [
+        "https://github.com/Wonvy/PointKing/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

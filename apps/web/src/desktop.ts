@@ -101,6 +101,30 @@ export function watchLocalShare(listener: (status: LocalShareStatus) => void, in
   };
 }
 
+export interface UpdateInfo {
+  version: string;
+  currentVersion: string;
+  /** Release notes (Markdown). */
+  notes?: string | null;
+  /** Release time, ms since the epoch. */
+  date?: number | null;
+}
+
+export interface UpdateProgress {
+  state: "idle" | "downloading" | "installing" | "error";
+  downloaded: number;
+  total?: number | null;
+  error?: string | null;
+}
+
+/** The installed app's version (e.g. "0.2.0"). */
+export const appVersion = (): Promise<string> => invoke<string>("app_version");
+/** A newer signed release, or null when up to date. */
+export const checkUpdate = (): Promise<UpdateInfo | null> => invoke<UpdateInfo | null>("update_check");
+/** Downloads, verifies and installs the update, then restarts the app (never resolves on success). */
+export const installUpdate = (): Promise<void> => invoke<void>("update_install");
+export const updateProgress = (): Promise<UpdateProgress> => invoke<UpdateProgress>("update_progress");
+
 /** i18n key for a desktop error code. */
 export function tunnelErrorKey(
   code: string | null | undefined,

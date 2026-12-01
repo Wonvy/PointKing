@@ -1,8 +1,10 @@
 import { type CSSProperties, useEffect, useRef } from "react";
-import { PlayCircle } from "lucide-react";
+import { PlayCircle, RefreshCw } from "lucide-react";
 import { ANNOTATION_KINDS } from "@pointking/annotate";
 import { KIND_COLOR_VAR } from "@pointking/ui";
+import { isDesktop } from "../desktop";
 import { startTour, useApp, useT } from "../store";
+import { checkForUpdates } from "../updates";
 
 const SHORTCUTS: [string, "toolAnnotate" | "toolView" | "undo" | "deleteAnnotation" | "keyCancel" | "help"][] = [
   ["T", "toolAnnotate"],
@@ -16,6 +18,7 @@ const SHORTCUTS: [string, "toolAnnotate" | "toolView" | "undo" | "deleteAnnotati
 export function HelpMenu() {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
+  const version = useApp((state) => state.appVersion);
 
   useEffect(() => {
     const close = (event: PointerEvent) => {
@@ -77,6 +80,22 @@ export function HelpMenu() {
         <PlayCircle size={15} />
         {t("replayTour")}
       </button>
+      <div className="help-foot">
+        <span>{version && t("version", { version: `v${version}` })}</span>
+        {isDesktop() && (
+          <button
+            type="button"
+            className="btn sm ghost"
+            onClick={() => {
+              useApp.setState({ helpOpen: false });
+              void checkForUpdates(true);
+            }}
+          >
+            <RefreshCw size={13} />
+            {t("updateCheck")}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

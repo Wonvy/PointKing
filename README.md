@@ -40,6 +40,8 @@ PointKing is a small desktop app for designers. Drop in an image, PDF or video, 
 
 Clients don't need either: they open your share link in a browser. The installers follow your system language (English or Chinese), and so does the app.
 
+**Updates:** PointKing checks for a new version when it starts (or via **Help → Check for updates**), shows what's new, and installs only when you click **Update now**. Updates are signed, and the app refuses anything that doesn't match its built-in key or would downgrade it. The version you're running is shown next to the logo.
+
 <details>
 <summary><b>First launch shows a security warning?</b></summary>
 <br>
@@ -175,12 +177,16 @@ scripts             Brand-asset and screenshot generators
 <details>
 <summary><b>Releasing</b></summary>
 
-Push a version tag. GitHub Actions builds both installers and publishes them as a release; tags such as `v0.2.0-beta.1` become pre-releases.
+Write the release notes as the tag message: they become the release description and what the app's update dialog shows. Use `## 中文` and `## English` sections to show each user their own language.
 
 ```bash
-git tag v0.2.0
+git tag -a v0.2.0 -F release-notes.md
 git push origin v0.2.0
 ```
+
+GitHub Actions builds both installers, signs the update packages and publishes everything, plus the `latest.json` manifest installed apps check, as a release. Tags such as `v0.2.0-beta.1` become pre-releases.
+
+One-time setup for in-app updates: add a repository secret `TAURI_SIGNING_PRIVATE_KEY` containing the updater private key (`~/.tauri/pointking-updater.key` on the machine that created it). Without it the installers still build, but installed apps won't be offered the release. Keep a backup of the key: if it's lost, installed copies can't verify new updates and everyone has to reinstall by hand.
 
 Pushes to `main` (and pull requests that touch the app) also build both installers, available from the workflow run for 30 days.
 

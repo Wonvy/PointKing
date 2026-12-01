@@ -1,3 +1,4 @@
+import type { UpdateInfo } from "./desktop";
 import { create } from "zustand";
 import type { Annotation, AnnotationKind } from "@pointking/annotate";
 import { type Language, type MessageKey, detectLanguage, translate } from "@pointking/i18n";
@@ -68,6 +69,11 @@ export interface AppState {
   client: { shareId: string; name: string; inviter: string } | null;
   /** Why a client was sent back to the access-code page, if they were. */
   gateNotice: "revoked" | null;
+  /** This build's version; the desktop app replaces it with the installed one. */
+  appVersion: string;
+  /** A newer release found by the desktop app's update check. */
+  update: UpdateInfo | null;
+  updateOpen: boolean;
   /** The open document's share, in designer mode. */
   currentShare: ShareLink | null;
   shareStatus: "idle" | "syncing" | "ok" | "offline" | "gone";
@@ -167,6 +173,9 @@ export const useApp = create<AppState>(() => ({
   mode: "designer",
   client: null,
   gateNotice: null,
+  appVersion: typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "",
+  update: null,
+  updateOpen: false,
   currentShare: null,
   shareStatus: "idle",
   shareOpen: false,
