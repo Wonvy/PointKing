@@ -177,10 +177,10 @@ scripts             Brand-asset and screenshot generators
 <details>
 <summary><b>Releasing</b></summary>
 
-Write the release notes as the tag message: they become the release description and what the app's update dialog shows. Use `## 中文` and `## English` sections to show each user their own language.
+Write the release notes as the tag message: they become the release description and what the app's update dialog shows. Use `## 中文` and `## English` sections to show each user their own language (`--cleanup=verbatim` stops git from dropping those `#` lines as comments).
 
 ```bash
-git tag -a v0.2.0 -F release-notes.md
+git tag -a v0.2.0 --cleanup=verbatim -F release-notes.md
 git push origin v0.2.0
 ```
 

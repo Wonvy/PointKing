@@ -177,10 +177,10 @@ scripts             生成品牌素材和截图的脚本
 <details>
 <summary><b>发布新版本</b></summary>
 
-把更新说明写在标签的说明里：它会成为 Release 的说明，也是软件更新弹窗里显示的内容。用 `## 中文` 和 `## English` 分开写，用户只会看到自己语言的那段。
+把更新说明写在标签的说明里：它会成为 Release 的说明，也是软件更新弹窗里显示的内容。用 `## 中文` 和 `## English` 分开写，用户只会看到自己语言的那段（`--cleanup=verbatim` 防止 git 把以 `#` 开头的行当注释删掉）。
 
 ```bash
-git tag -a v0.2.0 -F release-notes.md
+git tag -a v0.2.0 --cleanup=verbatim -F release-notes.md
 git push origin v0.2.0
 ```
 

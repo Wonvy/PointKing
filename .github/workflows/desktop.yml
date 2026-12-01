@@ -3,7 +3,7 @@
 # - Push a tag like v0.2.0: builds both installers with that version and
 #   publishes them as a GitHub Release (v0.2.0-beta.1 becomes a pre-release).
 #   The tag message becomes the release notes, which the app shows in its
-#   update dialog: `git tag -a v0.2.0 -F notes.md` (optionally with
+#   update dialog: `git tag -a v0.2.0 --cleanup=verbatim -F notes.md` (with
 #   "## 中文" and "## English" sections; the app shows the user's language).
 # - Push to main, or a pull request that touches the app: builds both
 #   installers and keeps them as downloadable run artifacts.
