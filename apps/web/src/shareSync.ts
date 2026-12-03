@@ -4,7 +4,7 @@
  * annotation so neither side overwrites the other. (P2 replaces polling with
  * a live connection.)
  */
-import { type Annotation, mergeRemote, pendingChanges, sameAnnotations } from "@pointking/annotate";
+import { type Annotation, mergeRemote, pendingChanges, sameAnnotations } from "@shibamark/annotate";
 import { ApiError, type ServerState, type ShareTarget, fetchAnnotations, postAnnotations } from "./api";
 
 export type SyncStatus = "syncing" | "ok" | "offline" | "gone";

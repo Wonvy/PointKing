@@ -1,4 +1,4 @@
-import type { AnnotationKind, AnnotationStatus } from "@pointking/annotate";
+import type { AnnotationKind, AnnotationStatus } from "@shibamark/annotate";
 
 /** CSS variable holding the colour of each annotation kind. */
 export const KIND_COLOR_VAR: Record<AnnotationKind, string> = {

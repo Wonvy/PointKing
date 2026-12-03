@@ -1,8 +1,8 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { AlignLeft, ChevronDown, LayoutGrid, LayoutList, PlayCircle, Search, Trash2 } from "lucide-react";
-import { type Annotation, compareForDisplay, numberAnnotations } from "@pointking/annotate";
-import { KIND_COLOR_VAR, cx } from "@pointking/ui";
-import { formatVideoTime } from "@pointking/viewer";
+import { type Annotation, compareForDisplay, numberAnnotations } from "@shibamark/annotate";
+import { KIND_COLOR_VAR, cx } from "@shibamark/ui";
+import { formatVideoTime } from "@shibamark/viewer";
 import { deleteAnnotation, openEditor, selectAnnotation } from "../actions";
 import { type KindFilter, preferences, startTour, useApp, useT } from "../store";
 import { cachedRegion, requestRegion } from "../thumbnails";

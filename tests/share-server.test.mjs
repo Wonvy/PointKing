@@ -10,7 +10,7 @@ import test from "node:test";
 const projectRoot = new URL("../", import.meta.url);
 
 test("share sessions upload, stream state, and delete expired files", { timeout: 15_000 }, async () => {
-  const storageRoot = await mkdtemp(join(tmpdir(), "pointking-share-test-"));
+  const storageRoot = await mkdtemp(join(tmpdir(), "shibamark-share-test-"));
   const port = await findOpenPort();
   const origin = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, ["server.mjs"], {
@@ -125,13 +125,13 @@ test("share sessions upload, stream state, and delete expired files", { timeout:
       sender: "client-alpha",
       payload: {
         target: "client-beta",
-        description: { type: "offer", sdp: "v=0\r\ns=PointKing voice test\r\n" },
+        description: { type: "offer", sdp: "v=0\r\ns=ShibaMark voice test\r\n" },
       },
     }, 202);
     const rtcSignal = await readSseEvent(guestReader, "rtc-signal");
     assert.equal(rtcSignal.sender, "client-alpha");
     assert.equal(rtcSignal.payload.description.type, "offer");
-    assert.match(rtcSignal.payload.description.sdp, /PointKing voice test/);
+    assert.match(rtcSignal.payload.description.sdp, /ShibaMark voice test/);
 
     const eventResponse = await postJson(`${origin}/api/share-sessions/${first.id}/events`, {
       type: "annotations",
@@ -195,9 +195,9 @@ async function waitForServer(child) {
   const timeout = setTimeout(() => child.kill(), 5_000);
   try {
     for await (const chunk of child.stdout) {
-      if (String(chunk).includes("PointKing running")) return;
+      if (String(chunk).includes("ShibaMark running")) return;
     }
-    throw new Error(`PointKing server stopped before startup: ${stderr}`);
+    throw new Error(`ShibaMark server stopped before startup: ${stderr}`);
   } finally {
     clearTimeout(timeout);
   }

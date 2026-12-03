@@ -2,7 +2,7 @@
  * Local document library: files, extra pasted pages and annotations, kept in
  * IndexedDB so the app works offline and on the desktop without a server.
  */
-import { type Annotation, fromLegacyAnnotations, parseAnnotation } from "@pointking/annotate";
+import { type Annotation, fromLegacyAnnotations, parseAnnotation } from "@shibamark/annotate";
 
 export const DATABASE_NAME = "pointking2";
 const DATABASE_VERSION = 1;

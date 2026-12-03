@@ -1,6 +1,6 @@
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
-import { createAnnotation } from "@pointking/annotate";
+import { createAnnotation } from "@shibamark/annotate";
 import { LEGACY_DATABASE_NAME, Library, MIGRATION_FLAG_KEY, type KeyValueStorage, migrateLegacyData } from "./index";
 
 function fakeFile(name: string, bytes: number[], type: string, lastModified = 1) {

@@ -40,7 +40,7 @@ fn harness() -> Harness {
     let clock = Arc::new(AtomicU64::new(START as u64));
     let tick = clock.clone();
     let assets: Assets = Arc::new(|path: &str| match path {
-        "index.html" => Some((b"<!doctype html><title>PointKing</title>".to_vec(), "text/html".into())),
+        "index.html" => Some((b"<!doctype html><title>ShibaMark</title>".to_vec(), "text/html".into())),
         "assets/app.js" => Some((b"console.log(1)".to_vec(), "text/javascript".into())),
         _ => None,
     });
@@ -280,7 +280,7 @@ async fn serves_the_review_page_and_cors() {
     let page = app.call("GET", "/s/abcdefghijklmnopqrstuv", &[], Body::empty()).await;
     assert_eq!(page.status, StatusCode::OK);
     assert_eq!(page.headers.get(header::CACHE_CONTROL).unwrap(), "no-cache");
-    assert!(String::from_utf8_lossy(&page.raw).contains("PointKing"));
+    assert!(String::from_utf8_lossy(&page.raw).contains("ShibaMark"));
     let asset = app.call("GET", "/assets/app.js", &[], Body::empty()).await;
     assert!(asset.headers.get(header::CACHE_CONTROL).unwrap().to_str().unwrap().contains("immutable"));
     assert_eq!(app.call("GET", "/assets/../secret", &[], Body::empty()).await.status, StatusCode::NOT_FOUND);

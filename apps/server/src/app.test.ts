@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createAnnotation } from "@pointking/annotate";
+import { createAnnotation } from "@shibamark/annotate";
 import { FREEZE_AFTER, LOCK_AFTER, LOCK_MS, buildApp } from "./app";
 
 const dirs: string[] = [];

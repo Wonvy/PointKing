@@ -2602,30 +2602,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pointking-desktop"
-version = "0.3.0"
-dependencies = [
- "axum",
- "base64 0.22.1",
- "flate2",
- "futures-util",
- "getrandom 0.3.4",
- "hmac",
- "scrypt",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "subtle",
- "tar",
- "tauri",
- "tauri-build",
- "tauri-plugin-updater",
- "tokio",
- "tokio-util",
- "tower",
-]
-
-[[package]]
 name = "portable-atomic"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3288,6 +3264,30 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
  "digest 0.11.3",
+]
+
+[[package]]
+name = "shibamark-desktop"
+version = "0.3.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "flate2",
+ "futures-util",
+ "getrandom 0.3.4",
+ "hmac",
+ "scrypt",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "subtle",
+ "tar",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-updater",
+ "tokio",
+ "tokio-util",
+ "tower",
 ]
 
 [[package]]

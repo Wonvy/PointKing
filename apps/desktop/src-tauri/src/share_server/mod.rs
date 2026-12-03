@@ -398,7 +398,7 @@ async fn create_share(State(server): State<Arc<Server>>, body: Bytes) -> Result<
     let record = ShareRecord {
         id: id.clone(),
         owner_token_hash: sha256(&owner_token),
-        title: if title.is_empty() { "PointKing".into() } else { title },
+        title: if title.is_empty() { "ShibaMark".into() } else { title },
         inviter: text(body.get("inviter"), 40),
         created_at: now,
         expires_at,

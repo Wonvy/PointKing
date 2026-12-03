@@ -1,5 +1,5 @@
 {
-  "name": "@pointking/ui",
+  "name": "@shibamark/ui",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -8,6 +8,6 @@
     "./tokens.css": "./src/tokens.css"
   },
   "dependencies": {
-    "@pointking/annotate": "*"
+    "@shibamark/annotate": "*"
   }
 }

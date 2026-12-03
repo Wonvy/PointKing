@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquarePlus, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX, ZoomIn } from "lucide-react";
-import { KIND_COLOR_VAR, cx } from "@pointking/ui";
-import { formatVideoTime } from "@pointking/viewer";
+import { KIND_COLOR_VAR, cx } from "@shibamark/ui";
+import { formatVideoTime } from "@shibamark/viewer";
 import { addFrameComment, navigateVideoAnnotation, selectAnnotation } from "../actions";
 import { useApp, useT } from "../store";
 import { activeVideoAnnotationId, adjacentAnnotation, player, timedAnnotations } from "../video";

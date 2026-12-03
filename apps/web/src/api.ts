@@ -1,5 +1,5 @@
 /** Thin client for the share server (apps/server). */
-import type { Annotation, ChangeSet, SharedState } from "@pointking/annotate";
+import type { Annotation, ChangeSet, SharedState } from "@shibamark/annotate";
 
 export class ApiError extends Error {
   constructor(

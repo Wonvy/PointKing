@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Lock, ShieldCheck } from "lucide-react";
-import { cx } from "@pointking/ui";
+import { cx } from "@shibamark/ui";
 import { ApiError, type ShareMeta, fetchMeta, unlockShare } from "../api";
 import { PREF_CLIENT_NAME, clientTarget, enterShare } from "../share";
 import { preferences, useApp, useT } from "../store";
@@ -178,12 +178,12 @@ export function Gate({ shareId }: { shareId: string }) {
         <img className="gate-mark" src="./favicon.svg" alt="" />
         {fatal ? (
           <>
-            <h1>PointKing</h1>
+            <h1>ShibaMark</h1>
             <p className="gate-error">{fatal}</p>
           </>
         ) : !meta ? (
           <>
-            <h1>PointKing</h1>
+            <h1>ShibaMark</h1>
             {error ? (
               <>
                 <p className="gate-note gate-error" role="alert">

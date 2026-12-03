@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Annotation, createAnnotation } from "@pointking/annotate";
+import { type Annotation, createAnnotation } from "@shibamark/annotate";
 import { activeVideoAnnotationId, adjacentAnnotation, isWholeFrame, timedAnnotations } from "./video";
 
 const at = (id: string, videoTime: number | undefined, createdAt = 1): Annotation =>

@@ -1,19 +1,19 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "PointKing",
+  "productName": "ShibaMark",
   "version": "0.3.0",
-  "identifier": "com.pointking.desktop",
+  "identifier": "com.shibamark.desktop",
   "build": {
     "devUrl": "http://localhost:5173",
     "frontendDist": "../../web/dist",
-    "beforeDevCommand": "npm run dev -w @pointking/web",
-    "beforeBuildCommand": "npm run build -w @pointking/web"
+    "beforeDevCommand": "npm run dev -w @shibamark/web",
+    "beforeBuildCommand": "npm run build -w @shibamark/web"
   },
   "app": {
     "windows": [
       {
         "label": "main",
-        "title": "PointKing",
+        "title": "ShibaMark",
         "width": 1360,
         "height": 860,
         "minWidth": 900,
@@ -30,10 +30,10 @@
     "targets": "all",
     "publisher": "Wonvy",
     "copyright": "© 2026 Wonvy",
-    "homepage": "https://github.com/Wonvy/PointKing",
+    "homepage": "https://github.com/Wonvy/ShibaMark",
     "category": "GraphicsAndDesign",
     "shortDescription": "Annotate designs, share them with clients and keep a record of every change.",
-    "longDescription": "PointKing lets designers annotate images, PDFs and videos, share them with clients through a link and a 6-digit code, and review feedback together as it syncs both ways.",
+    "longDescription": "ShibaMark lets designers annotate images, PDFs and videos, share them with clients through a link and a 6-digit code, and review feedback together as it syncs both ways.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -72,7 +72,7 @@
         "installerIcon": "icons/icon.ico",
         "headerImage": "installer/nsis-header.bmp",
         "sidebarImage": "installer/nsis-sidebar.bmp",
-        "startMenuFolder": "PointKing"
+        "startMenuFolder": "ShibaMark"
       }
     }
   },
@@ -80,7 +80,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhBQUU2QTNDOEFFMDFBNDEKUldSQkd1Q0tQR3F1aXFESTBuSHpVWEVWRzZ3dWlabmwraUJDVzBkelhLd0o1OUJVaWl1VEpEM3MK",
       "endpoints": [
-        "https://github.com/Wonvy/PointKing/releases/latest/download/latest.json"
+        "https://github.com/Wonvy/ShibaMark/releases/latest/download/latest.json"
       ],
       "requireSignedVersion": true,
       "windows": {

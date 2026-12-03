@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "@pointking/ui/tokens.css";
+import "@shibamark/ui/tokens.css";
 import "./styles.css";
 import { App } from "./App";
 import { initLocalSharing, shareIdFromLocation, watchDesignerShare } from "./share";

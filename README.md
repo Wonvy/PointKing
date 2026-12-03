@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="apps/desktop/branding/app-icon.png" width="116" alt="PointKing icon">
+<img src="apps/desktop/branding/app-icon.png" width="116" alt="ShibaMark icon">
 
-# PointKing
+# ShibaMark
 
 **Mark up designs. Share them with clients. Keep every change on record.**
 
-[![Latest release](https://img.shields.io/github/v/release/Wonvy/PointKing?style=flat-square&color=ff5a12&label=release)](https://github.com/Wonvy/PointKing/releases/latest) [![Desktop installers](https://img.shields.io/github/actions/workflow/status/Wonvy/PointKing/desktop.yml?style=flat-square&label=installers)](https://github.com/Wonvy/PointKing/actions/workflows/desktop.yml) ![macOS and Windows](https://img.shields.io/badge/macOS%20%C2%B7%20Windows-14161b?style=flat-square)
+[![Latest release](https://img.shields.io/github/v/release/Wonvy/ShibaMark?style=flat-square&color=ff5a12&label=release)](https://github.com/Wonvy/ShibaMark/releases/latest) [![Desktop installers](https://img.shields.io/github/actions/workflow/status/Wonvy/ShibaMark/desktop.yml?style=flat-square&label=installers)](https://github.com/Wonvy/ShibaMark/actions/workflows/desktop.yml) ![macOS and Windows](https://img.shields.io/badge/macOS%20%C2%B7%20Windows-14161b?style=flat-square)
 
 **English** · [简体中文](README.zh-CN.md)
 
@@ -16,10 +16,10 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/workspace-dark.webp">
-  <img src="docs/images/en/workspace.webp" alt="PointKing: a poster with five numbered annotations and the annotation list beside it">
+  <img src="docs/images/en/workspace.webp" alt="ShibaMark: a poster with five numbered annotations and the annotation list beside it">
 </picture>
 
-PointKing is a small desktop app for designers. Drop in an image, PDF or video, mark exactly what should change, and send your client a link with a 6-digit code. They review in any browser — no account, nothing to install — and every note syncs both ways.
+ShibaMark is a small desktop app for designers. Drop in an image, PDF or video, mark exactly what should change, and send your client a link with a 6-digit code. They review in any browser — no account, nothing to install — and every note syncs both ways.
 
 <table>
 <tr>
@@ -33,14 +33,14 @@ PointKing is a small desktop app for designers. Drop in an image, PDF or video, 
 
 | | Installer | Requires |
 |---|---|---|
-| **macOS** | `PointKing_<version>_universal.dmg` | macOS 12+, Apple Silicon or Intel |
-| **Windows** | `PointKing_<version>_x64-setup.exe` | Windows 10 or 11 (64-bit) |
+| **macOS** | `ShibaMark_<version>_universal.dmg` | macOS 12+, Apple Silicon or Intel |
+| **Windows** | `ShibaMark_<version>_x64-setup.exe` | Windows 10 or 11 (64-bit) |
 
-**[→ Get the latest release](https://github.com/Wonvy/PointKing/releases/latest)**
+**[→ Get the latest release](https://github.com/Wonvy/ShibaMark/releases/latest)**
 
 Clients don't need either: they open your share link in a browser. The installers follow your system language (English or Chinese), and so does the app.
 
-**Updates:** PointKing checks for a new version when it starts (or via **Help → Check for updates**), shows what's new, and installs only when you click **Update now**. Updates are signed, and the app refuses anything that doesn't match its built-in key or would downgrade it. The version you're running is shown next to the logo.
+**Updates:** ShibaMark checks for a new version when it starts (or via **Help → Check for updates**), shows what's new, and installs only when you click **Update now**. Updates are signed, and the app refuses anything that doesn't match its built-in key or would downgrade it. The version you're running is shown next to the logo.
 
 <details>
 <summary><b>First launch shows a security warning?</b></summary>
@@ -48,7 +48,7 @@ Clients don't need either: they open your share link in a browser. The installer
 
 The installers are not code-signed yet, so the system asks once:
 
-- **macOS** — open PointKing, then go to *System Settings → Privacy & Security* and click **Open Anyway**.
+- **macOS** — open ShibaMark, then go to *System Settings → Privacy & Security* and click **Open Anyway**.
 - **Windows** — when SmartScreen appears, click **More info → Run anyway**.
 
 </details>
@@ -109,10 +109,10 @@ Use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd> on Windows.
 | | **From this computer** (desktop app, default) | **Your own server** |
 |---|---|---|
 | Setup | None | Deploy the share server once |
-| Link works | While your computer and PointKing are on | Always, even with your computer off |
-| Link address | `https://….trycloudflare.com`, new each time PointKing starts | Your own domain, never changes |
+| Link works | While your computer and ShibaMark are on | Always, even with your computer off |
+| Link address | `https://….trycloudflare.com`, new each time ShibaMark starts | Your own domain, never changes |
 
-**From this computer** — click **Share** and you're done. PointKing runs the share server inside the app and opens a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) to it. If `cloudflared` is already installed it is used as is; otherwise PointKing downloads Cloudflare's official build once (about 20 MB on macOS, 55 MB on Windows) and checks its SHA-256. When the address changes after a restart, every shared file switches to the new one and PointKing reminds you to resend the link. Quick tunnels have no uptime guarantee and allow 200 requests at a time, which is plenty for a review — for links that must stay up, use your own server.
+**From this computer** — click **Share** and you're done. ShibaMark runs the share server inside the app and opens a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) to it. If `cloudflared` is already installed it is used as is; otherwise ShibaMark downloads Cloudflare's official build once (about 20 MB on macOS, 55 MB on Windows) and checks its SHA-256. When the address changes after a restart, every shared file switches to the new one and ShibaMark reminds you to resend the link. Quick tunnels have no uptime guarantee and allow 200 requests at a time, which is plenty for a review — for links that must stay up, use your own server.
 
 ### Host your own share server
 
@@ -124,13 +124,13 @@ npm run build          # builds the web app the server hands to clients
 npm run server:start   # http://localhost:8787
 ```
 
-Put it behind HTTPS (a reverse proxy, or a [named Cloudflare tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) on your own domain) and enter that address under **Share → Your own server** — or bake it into the installers with the `PK_SERVER` repository variable.
+Put it behind HTTPS (a reverse proxy, or a [named Cloudflare tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) on your own domain) and enter that address under **Share → Your own server** — or bake it into the installers with the `SHIBAMARK_SERVER` repository variable.
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` / `HOST` | `8787` / `0.0.0.0` | Where the server listens |
 | `DATA_DIR` | `apps/server/data` | Shared files and records |
-| `POINTKING_SECRET` | generated in `DATA_DIR` | Signs client sessions |
+| `SHIBAMARK_SECRET` | generated in `DATA_DIR` | Signs client sessions |
 | `MAX_UPLOAD_BYTES` | 1 GB | Largest file you can share |
 
 **How the code is protected** (both servers): links are 128-bit random; the server stores only hashes of the code and of your owner token; 5 wrong codes in a row lock the link for 15 minutes, 20 freeze it, and each IP gets at most 10 tries a minute.
@@ -206,6 +206,6 @@ npm run screenshots   # the README images, in English and Chinese (needs dev + s
 
 ## Status
 
-PointKing 2.0 is a rewrite in progress — see the [feature checklist](docs/p0-parity.md) and the [plan](docs/pointking-2-proposal.html). Not done yet: code signing, LAN direct connection, a phone layout and file versions.
+ShibaMark 2.0 is a rewrite in progress — see the [feature checklist](docs/p0-parity.md) and the [plan](docs/pointking-2-proposal.html). Not done yet: code signing, LAN direct connection, a phone layout and file versions.
 
 The original 1.x app still lives at the repository root; its docs moved to [docs/legacy-1.x.md](docs/legacy-1.x.md).

@@ -69,7 +69,7 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`PointKing running at http://${host}:${port}`);
+  console.log(`ShibaMark running at http://${host}:${port}`);
   console.log(`Share uploads expire after ${Math.round(shareTtlMs / 3_600_000)} hours`);
 });
 
@@ -88,7 +88,7 @@ async function handleShareApi(request, response, url) {
       id,
       createdAt: now,
       expiresAt: now + shareTtlMs,
-      title: cleanText(input.title, 240) || "PointKing",
+      title: cleanText(input.title, 240) || "ShibaMark",
       file,
       projectSize: file?.size || Buffer.byteLength(JSON.stringify(state), "utf8"),
       state,

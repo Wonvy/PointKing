@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { type Annotation, type SharedState, applyChanges, createAnnotation } from "@pointking/annotate";
+import { type Annotation, type SharedState, applyChanges, createAnnotation } from "@shibamark/annotate";
 
 /** In-memory stand-in for the share server's annotation endpoints. */
 const server = vi.hoisted(() => ({ state: null as unknown as { revision: number } & Record<string, unknown> }));

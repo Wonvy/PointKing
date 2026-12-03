@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { MessageKey } from "@pointking/i18n";
-import { ANNOTATION_KINDS } from "@pointking/annotate";
-import { KIND_COLOR_VAR, cx } from "@pointking/ui";
+import type { MessageKey } from "@shibamark/i18n";
+import { ANNOTATION_KINDS } from "@shibamark/annotate";
+import { KIND_COLOR_VAR, cx } from "@shibamark/ui";
 import { endTour, useApp, useT } from "../store";
 
 type Placement = "center" | "top" | "bottom" | "left" | "inside";

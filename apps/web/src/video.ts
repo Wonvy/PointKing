@@ -3,7 +3,7 @@
  * The element lives in PageView; this module mirrors it into the store so
  * the timeline, annotation list and canvas can react.
  */
-import type { Annotation } from "@pointking/annotate";
+import type { Annotation } from "@shibamark/annotate";
 import { type AppState, type Playback, useApp } from "./store";
 
 /** Annotations show on the canvas within this many seconds of their time. */

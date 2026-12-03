@@ -1,5 +1,5 @@
 import { ArrowUpCircle, CircleHelp, Cloud, CloudOff, Moon, Share2, Sun } from "lucide-react";
-import { cx } from "@pointking/ui";
+import { cx } from "@shibamark/ui";
 import { PREF_LANGUAGE, PREF_THEME, preferences, useApp, useT } from "../store";
 import { HelpMenu } from "./HelpMenu";
 
@@ -25,7 +25,7 @@ export function Header() {
     <header className="header">
       <div className="wordmark">
         <img src="./favicon.svg" alt="" />
-        <b>PointKing</b>
+        <b>ShibaMark</b>
         {version && (
           <span className="app-version" title={t("version", { version })}>
             v{version}

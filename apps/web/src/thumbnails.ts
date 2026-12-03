@@ -2,8 +2,8 @@
  * Small crops of annotated regions for the annotation list. Generated one at
  * a time (video frames need seeking) and cached for the session.
  */
-import type { Annotation } from "@pointking/annotate";
-import { type PageSource, captureRegion, renderPdfToCanvas } from "@pointking/viewer";
+import type { Annotation } from "@shibamark/annotate";
+import { type PageSource, captureRegion, renderPdfToCanvas } from "@shibamark/viewer";
 
 const cache = new Map<string, string>();
 const pending = new Map<string, Promise<string>>();

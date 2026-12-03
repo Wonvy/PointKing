@@ -14,8 +14,8 @@ import {
   numberAnnotations,
   resizeRect,
   toPagePoint,
-} from "@pointking/annotate";
-import { KIND_COLOR_VAR, cx } from "@pointking/ui";
+} from "@shibamark/annotate";
+import { KIND_COLOR_VAR, cx } from "@shibamark/ui";
 import { cancelEditor, openEditor, selectAnnotation, updateArrow, updateShape } from "../actions";
 import { editorState } from "../editorState";
 import { lensHide, lensMove } from "../lens";

@@ -1,6 +1,6 @@
 //! One-click sharing from the desktop app: runs the built-in share server on
 //! 127.0.0.1 and keeps a Cloudflare quick tunnel pointed at it, so a client
-//! anywhere can open the link while PointKing is running.
+//! anywhere can open the link while ShibaMark is running.
 //!
 //! The web app talks to it through three commands and listens to the
 //! `local-share-status` event:
@@ -167,7 +167,7 @@ async fn supervise<R: Runtime>(app: &AppHandle<R>, share: &LocalShare, port: u16
     };
     // An empty config keeps a user's own ~/.cloudflared/config.yml out of the quick tunnel.
     let config = root.join("cloudflared.yml");
-    if !config.exists() && std::fs::write(&config, "# PointKing quick tunnel\n").is_err() {
+    if !config.exists() && std::fs::write(&config, "# ShibaMark quick tunnel\n").is_err() {
         return fail("local_share_unavailable".into());
     }
 

@@ -11,9 +11,9 @@ import {
   distance,
   rectFromPoints,
   toPagePoint,
-} from "@pointking/annotate";
-import { KIND_COLOR_VAR, cx } from "@pointking/ui";
-import { type PageSource, extractPdfTextInRect, normalizeSelectedText } from "@pointking/viewer";
+} from "@shibamark/annotate";
+import { KIND_COLOR_VAR, cx } from "@shibamark/ui";
+import { type PageSource, extractPdfTextInRect, normalizeSelectedText } from "@shibamark/viewer";
 import { beginDraft, cancelEditor, clampZoom, setDraftExtractedText, setView, stepPage } from "../actions";
 import { lensHide, lensHold, lensMove } from "../lens";
 import { player } from "../video";

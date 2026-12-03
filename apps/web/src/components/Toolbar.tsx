@@ -1,5 +1,5 @@
 import { BookOpen, ChevronLeft, ChevronRight, GalleryVertical, MapPin, Maximize, Minus, MousePointer2, Plus, Search, Undo2 } from "lucide-react";
-import { cx } from "@pointking/ui";
+import { cx } from "@shibamark/ui";
 import { stepPage, undo } from "../actions";
 import { MOD_KEY, requestView, setPageLayout, showToast, t, useApp, useT } from "../store";
 import { zoomByStep } from "./Workspace";

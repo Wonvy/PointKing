@@ -63,7 +63,7 @@ let commentImagePreview;
 
 const translations = {
   zh: {
-    appTitle: "PointKing",
+    appTitle: "ShibaMark",
     brandSub: "",
     dropTitle: "\u5f53\u524d\u6587\u4ef6",
     chooseFile: "\u9009\u62e9\u6587\u4ef6",
@@ -191,7 +191,7 @@ const translations = {
     ctrlEnterSubmit: "Ctrl+Enter \u63d0\u4ea4",
   },
   en: {
-    appTitle: "PointKing",
+    appTitle: "ShibaMark",
     brandSub: "",
     dropTitle: "Current file",
     chooseFile: "Choose file",
@@ -4587,7 +4587,7 @@ async function downloadExportImage(item) {
   const dataUrl = item.exportImage || await createExportDownloadImage(item);
   const link = document.createElement("a");
   link.href = dataUrl;
-  link.download = `${sanitizeFilename(item.fileTitle || "pointking")}-${item.title}.png`;
+  link.download = `${sanitizeFilename(item.fileTitle || "shibamark")}-${item.title}.png`;
   document.body.append(link);
   link.click();
   link.remove();
@@ -4837,7 +4837,7 @@ function createStaticBoardPreview(payload) {
   const title = document.createElement("strong");
   title.textContent = `${t("comments")} (${payload.annotations.length})`;
   const meta = document.createElement("span");
-  meta.textContent = "PointKing";
+  meta.textContent = "ShibaMark";
   titleRow.append(title, meta);
   const filters = document.createElement("div");
   filters.className = "export-html-side-filters";
@@ -5024,7 +5024,7 @@ function downloadStaticBoardHtml(payload, html) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${sanitizeFilename(payload.title || "pointking-review")}-annotations.html`;
+  link.download = `${sanitizeFilename(payload.title || "shibamark-review")}-annotations.html`;
   document.body.append(link);
   link.click();
   link.remove();
@@ -5201,7 +5201,7 @@ function createStaticBoardPreviewSide(payload) {
   const title = document.createElement("strong");
   title.textContent = `${t("comments")} (${payload.annotations.length})`;
   const meta = document.createElement("span");
-  meta.textContent = "PointKing";
+  meta.textContent = "ShibaMark";
   titleRow.append(title, meta);
   const filters = document.createElement("div");
   filters.className = "export-html-side-filters";
@@ -5320,7 +5320,7 @@ function createStaticVideoBoardHtml(payload) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(payload.title)} - PointKing</title>
+<title>${escapeHtml(payload.title)} - ShibaMark</title>
 <style>
 :root{color-scheme:dark;--bg:#08090c;--panel:#101116;--panel-2:#151720;--line:rgba(255,255,255,.1);--text:#f5f5f7;--muted:#8f96a3;--accent:#00c2a8;--blue:#6e7cff;--danger:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"Microsoft YaHei",Arial,sans-serif;font-size:14px}.shell{display:grid;grid-template-columns:minmax(0,1fr)340px;height:100vh;overflow:hidden}.stage{overflow:auto;padding:28px;background:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px),#090a10;background-size:32px 32px}.top{position:sticky;top:0;z-index:8;display:flex;align-items:center;justify-content:space-between;margin:-28px -28px 24px;padding:14px 20px;border-bottom:1px solid var(--line);background:rgba(8,9,12,.9);backdrop-filter:blur(16px)}h1{margin:0;font-size:14px}.meta{color:var(--muted);font-size:12px}.video-shell{display:grid;gap:10px;width:min(980px,100%);margin:0 auto}.video-name{display:inline-flex;justify-self:start;max-width:100%;height:22px;align-items:center;border:1px solid var(--line);border-radius:6px;background:rgba(16,17,22,.94);color:var(--muted);padding:0 8px;font-size:11px;font-weight:750}.video-frame{position:relative;overflow:hidden;background:#000}.video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.layer{position:absolute;inset:0;pointer-events:none}.mark,.dot-wrap{position:absolute;z-index:3;--c:var(--accent);pointer-events:auto}.mark{border:2px solid var(--c);background:transparent}.mark.delete{background:color-mix(in srgb,var(--c) 16%,transparent)}.mark.active,.dot-wrap.active,.mark.playback-active,.dot-wrap.playback-active{z-index:4;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--c) 62%,transparent))}.mark.active{background:rgba(255,255,255,.1);background:color-mix(in srgb,var(--c) 14%,transparent)}.dot{display:block;width:14px;height:14px;border:2px solid #fff;border-radius:99px;background:var(--c);transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.3)}.avatar{position:absolute;left:0;top:0;display:grid;width:20px;height:20px;place-items:center;border:2px solid #fff;border-radius:999px;background:var(--c);color:#fff;font-size:11px;font-weight:800;transform:translate(-50%,-50%)}.tip{position:absolute;left:50%;bottom:calc(100% + 8px);display:none;max-width:230px;transform:translateX(-50%);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:rgba(16,17,22,.96);box-shadow:0 12px 32px rgba(0,0,0,.3);color:var(--text);font-size:12px;line-height:1.45}.mark:hover .tip,.dot-wrap:hover .tip{display:block}.missing{position:absolute;inset:0;z-index:6;display:none;place-items:center;background:rgba(0,0,0,.74);padding:24px;text-align:center}.missing.show{display:grid}.missing-card{display:grid;gap:10px;max-width:420px;border:1px solid var(--line);border-radius:10px;background:rgba(16,17,22,.96);padding:18px}.missing-card strong{font-size:15px}.missing-card span{color:var(--muted);font-size:12px;line-height:1.55}.missing-card label{display:inline-flex;justify-content:center;align-items:center;height:34px;border-radius:7px;background:var(--blue);color:#fff;font-size:12px;font-weight:700;cursor:pointer}.missing-card input{display:none}.controls{display:grid;gap:10px;border:1px solid var(--line);border-radius:8px;background:rgba(18,20,29,.9);padding:10px}.control-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.time{color:#d8dce6;font-size:12px}.play{display:grid;width:34px;height:34px;place-items:center;border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(255,255,255,.04);color:var(--text);font-size:14px;cursor:pointer}.play:hover{border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.08)}.timeline-wrap{position:relative;height:18px}.timeline{position:absolute;inset:0;width:100%;height:18px;margin:0;accent-color:#d6dae3;background:transparent}.timeline::-webkit-slider-runnable-track{height:4px;border-radius:99px;background:#8a8f99}.timeline::-webkit-slider-thumb{width:14px;height:14px;margin-top:-5px;border:2px solid #fff;border-radius:99px;background:#d6dae3}.markers{position:absolute;inset:0;pointer-events:none}.marker{position:absolute;top:50%;display:grid;width:14px;height:14px;place-items:center;border:2px solid rgba(255,255,255,.72);border-radius:999px;background:var(--c);color:#fff;font-size:0;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer}.marker:hover,.marker.active,.marker.playback-active{box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 24%,transparent);border-color:#fff}.wave{display:block;width:100%;height:54px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2)}.side{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;border-left:1px solid var(--line);background:var(--panel);overflow:hidden}.side-head{position:sticky;top:0;z-index:5;display:grid;gap:10px;border-bottom:1px solid var(--line);background:var(--panel);padding:16px}.side-title,.group-title,.card-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.filter{height:28px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--muted);font-size:12px}.filter.active,.filter:hover{background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--text)}.comment-scroll{min-height:0;overflow:auto;padding:16px}.side h2{margin:0;font-size:14px}.count,.card-title span{color:var(--muted);font-size:12px}.group{display:grid;gap:8px;margin-bottom:12px}.group[hidden],.card[hidden]{display:none}.group-title{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);font-weight:700;font-size:12px}.card{position:relative;display:grid;grid-template-columns:minmax(0,1fr)86px;gap:10px;padding:10px 10px 10px 38px;border:1px solid var(--line);border-left:2px solid var(--c);border-radius:8px;background:rgba(255,255,255,.025);cursor:pointer}.card:hover,.card.active,.card.playback-active{background:color-mix(in srgb,var(--c) 14%,transparent);border-color:color-mix(in srgb,var(--c) 58%,var(--line))}.card .num{position:absolute;left:12px;top:12px;display:grid;width:18px;height:18px;place-items:center;border-radius:999px;background:var(--c);color:#fff;font-size:10px;font-weight:800}.card strong{font-size:12px}.card p{grid-column:1;margin:4px 0 0;color:#f5f5f7;font-size:13px;font-weight:650;line-height:1.45}.thumb{grid-column:2;grid-row:1 / span 2;width:86px;height:52px;object-fit:cover;border:1px solid var(--line);border-radius:4px;background:#000}.preview{position:fixed;z-index:20;display:none;max-width:min(520px,80vw);max-height:70vh;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:0 20px 60px rgba(0,0,0,.5);padding:6px}.preview.open{display:block}.preview img{display:block;max-width:100%;max-height:calc(70vh - 12px);border-radius:5px}@media(max-width:900px){.shell{grid-template-columns:1fr}.side{height:42vh;border-left:0;border-top:1px solid var(--line)}}
@@ -5383,7 +5383,7 @@ function createStaticBoardHtml(payload) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(payload.title)} - PointKing</title>
+<title>${escapeHtml(payload.title)} - ShibaMark</title>
 <style>
 :root{color-scheme:dark;--bg:#08090c;--panel:#101116;--panel-2:#151720;--line:rgba(255,255,255,.1);--text:#f5f5f7;--muted:#8f96a3;--accent:#6e7cff;--danger:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"Microsoft YaHei",Arial,sans-serif;font-size:14px}
@@ -5422,7 +5422,7 @@ document.addEventListener("mouseout",e=>{if(e.target.closest(".thumb,.refs img")
 }
 
 function sanitizeFilename(name) {
-  return String(name).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "pointking-review";
+  return String(name).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "shibamark-review";
 }
 
 function createStaticVideoSource(name) {
@@ -6701,7 +6701,7 @@ async function initializeApplicationDocument() {
   try {
     await loadSharedSession(shareId);
   } catch (error) {
-    console.error("Unable to open shared PointKing session", error);
+    console.error("Unable to open shared ShibaMark session", error);
     showSharedUnavailable(error?.code === "share_expired" ? t("shareExpired") : t("shareLoadFailed"));
   }
 }

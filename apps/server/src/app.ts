@@ -1,5 +1,5 @@
 /**
- * PointKing share server: create a share (link + 6-digit access code), gate
+ * ShibaMark share server: create a share (link + 6-digit access code), gate
  * access with rate limits, serve the uploaded files and merge annotations
  * from designer and client.
  */
@@ -11,7 +11,7 @@ import type { Readable } from "node:stream";
 import cookie from "@fastify/cookie";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
-import { applyChanges } from "@pointking/annotate";
+import { applyChanges } from "@shibamark/annotate";
 import { hashPin, isPin, newId, newPin, readToken, safeEqual, sha256, signToken, verifyPin } from "./security";
 import { FILE_KEY_PATTERN, type ShareRecord, ShareStore, type StoredFile } from "./store";
 
@@ -188,7 +188,7 @@ export async function buildApp(options: AppOptions) {
     const record: ShareRecord = {
       id,
       ownerTokenHash: sha256(ownerToken),
-      title: text(body.title, 200) || "PointKing",
+      title: text(body.title, 200) || "ShibaMark",
       inviter: text(body.inviter, 40),
       createdAt: now(),
       // Missing = the default 7 days; null = never expires ("?? 7" used to turn never into 7 days).

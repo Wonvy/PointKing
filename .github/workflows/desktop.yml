@@ -14,7 +14,7 @@
 #   the key has one): signs update packages so installed apps can update
 #   themselves. Without it the installers still build, but latest.json lists
 #   no downloads, so installed apps can't update to that release.
-# - Variable PK_SERVER (optional) pre-fills the share server address.
+# - Variable SHIBAMARK_SERVER (or legacy PK_SERVER) pre-fills the share server address.
 name: Desktop installers
 
 on:
@@ -56,7 +56,7 @@ jobs:
               apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
               apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
               apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
-            artifact: PointKing-macOS
+            artifact: ShibaMark-macOS
           - name: Windows (x64)
             os: windows-latest
             rust-targets: ""
@@ -64,7 +64,7 @@ jobs:
             output: |
               apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
               apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
-            artifact: PointKing-Windows
+            artifact: ShibaMark-Windows
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -93,7 +93,7 @@ jobs:
       - name: Build installer
         shell: bash
         env:
-          VITE_PK_SERVER: ${{ vars.PK_SERVER }}
+          VITE_PK_SERVER: ${{ vars.SHIBAMARK_SERVER || vars.PK_SERVER }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
@@ -206,7 +206,7 @@ jobs:
           # The tag message comes first; GitHub appends the list of changes.
           gh release create "$GITHUB_REF_NAME" installers/* \
             --verify-tag \
-            --title "PointKing $GITHUB_REF_NAME" \
+            --title "ShibaMark $GITHUB_REF_NAME" \
             --notes-file notes.md \
             --generate-notes \
             "${prerelease[@]}"

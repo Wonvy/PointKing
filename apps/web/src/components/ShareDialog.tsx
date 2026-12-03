@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Globe, Laptop, Link2, Lock, RefreshCw, Server, Unlock, Users, X } from "lucide-react";
-import { cx } from "@pointking/ui";
+import { cx } from "@shibamark/ui";
 import { ApiError, type AccessEntry, shareLink } from "../api";
 import { type LocalShareStatus, isDesktop, startLocalSharing, tunnelErrorKey, watchLocalShare } from "../desktop";
 import {

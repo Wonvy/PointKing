@@ -1,5 +1,5 @@
 {
-  "name": "@pointking/web",
+  "name": "@shibamark/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -9,11 +9,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@pointking/annotate": "*",
-    "@pointking/i18n": "*",
-    "@pointking/library": "*",
-    "@pointking/ui": "*",
-    "@pointking/viewer": "*",
+    "@shibamark/annotate": "*",
+    "@shibamark/i18n": "*",
+    "@shibamark/library": "*",
+    "@shibamark/ui": "*",
+    "@shibamark/viewer": "*",
     "lucide-react": "1.84.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

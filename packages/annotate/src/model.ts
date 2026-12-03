@@ -1,5 +1,5 @@
 /**
- * Annotation model for PointKing 2.0.
+ * Annotation model for ShibaMark 2.0.
  *
  * Coordinates are percentages (0–100) of the page they belong to, the same
  * convention the legacy app used, so old data maps over without rescaling.

@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useRef } from "react";
 import { PlayCircle, RefreshCw } from "lucide-react";
-import { ANNOTATION_KINDS } from "@pointking/annotate";
-import { KIND_COLOR_VAR } from "@pointking/ui";
+import { ANNOTATION_KINDS } from "@shibamark/annotate";
+import { KIND_COLOR_VAR } from "@shibamark/ui";
 import { isDesktop } from "../desktop";
 import { MOD_KEY, startTour, useApp, useT } from "../store";
 import { checkForUpdates } from "../updates";

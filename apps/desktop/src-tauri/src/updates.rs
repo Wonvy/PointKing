@@ -67,7 +67,7 @@ pub async fn update_check<R: Runtime>(app: AppHandle<R>, updates: State<'_, Upda
 }
 
 /// Downloads, verifies and installs the update found by `update_check`, then
-/// restarts PointKing. (On Windows the installer closes and reopens the app.)
+/// restarts ShibaMark. (On Windows the installer closes and reopens the app.)
 #[tauri::command]
 pub async fn update_install<R: Runtime>(app: AppHandle<R>, updates: State<'_, Updates>) -> Result<(), String> {
     let update = updates.pending.lock().ok().and_then(|mut pending| pending.take()).ok_or_else(|| "update_missing".to_owned())?;

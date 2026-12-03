@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
-import { cx } from "@pointking/ui";
+import { cx } from "@shibamark/ui";
 import { PANEL_WIDTH, RAIL_WIDTH, setLayout, useApp, useT } from "../store";
 
 /** Drag handles and collapse buttons on both sides of the canvas. */

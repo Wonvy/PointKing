@@ -1,5 +1,5 @@
 {
-  "name": "@pointking/server",
+  "name": "@shibamark/server",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
   "dependencies": {
     "@fastify/cookie": "11.1.5",
     "@fastify/static": "11.0.0",
-    "@pointking/annotate": "*",
+    "@shibamark/annotate": "*",
     "fastify": "5.12.8",
     "tsx": "4.23.15"
   },

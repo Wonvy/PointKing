@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use pointking_desktop::{share_server, tunnel};
+use shibamark_desktop::{share_server, tunnel};
 use tokio::sync::watch;
 
 fn mime_for(path: &str) -> String {
@@ -30,7 +30,7 @@ fn mime_for(path: &str) -> String {
 async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|arg| arg == "--download-only") {
-        let dir = std::env::temp_dir().join("pointking-cloudflared-download-test");
+        let dir = std::env::temp_dir().join("shibamark-cloudflared-download-test");
         let _ = std::fs::remove_dir_all(&dir);
         let started = std::time::Instant::now();
         let binary = tunnel::download(&dir, |progress| eprintln!("downloading cloudflared {:.0}%", progress * 100.0)).await.expect("download");
@@ -43,7 +43,7 @@ async fn main() {
     let port: u16 = args.first().and_then(|arg| arg.parse().ok()).unwrap_or(8790);
     let with_tunnel = args.iter().any(|arg| arg == "--tunnel");
     let dist = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../web/dist");
-    let data = std::env::temp_dir().join("pointking-share-dev");
+    let data = std::env::temp_dir().join("shibamark-share-dev");
 
     let assets: share_server::Assets = Arc::new(move |path: &str| Some((std::fs::read(dist.join(path)).ok()?, mime_for(path))));
     let (router, _server) = share_server::build(share_server::Config {
@@ -68,7 +68,7 @@ async fn main() {
     };
     println!("cloudflared: {}", binary.display());
     let config = data.join("cloudflared.yml");
-    std::fs::write(&config, "# PointKing quick tunnel\n").expect("config");
+    std::fs::write(&config, "# ShibaMark quick tunnel\n").expect("config");
     let (_stop, stop) = watch::channel(false);
     let result = tunnel::run(&binary, port, &config, stop, |event| match event {
         tunnel::Event::Online(url) => println!("public: {url}"),

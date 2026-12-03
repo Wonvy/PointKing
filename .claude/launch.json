@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "pointking-web",
+      "name": "shibamark-web",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
@@ -12,13 +12,13 @@
       "autoPort": true
     },
     {
-      "name": "pointking-server",
+      "name": "shibamark-server",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
         "dev",
         "-w",
-        "@pointking/server"
+        "@shibamark/server"
       ],
       "port": 8787
     }

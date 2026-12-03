@@ -14,7 +14,7 @@ export default defineConfig({
   server: {
     port: Number(process.env.PORT) || 5173,
     strictPort: true,
-    // During development the share API runs separately (npm run dev -w @pointking/server).
+    // During development the share API runs separately (npm run dev -w @shibamark/server).
     proxy: { "/api": process.env.PK_SERVER || "http://localhost:8787" },
   },
   build: { target: "es2022" },

@@ -1,4 +1,4 @@
-//! PointKing desktop: hosts the web app (apps/web) and runs the built-in share
+//! ShibaMark desktop: hosts the web app (apps/web) and runs the built-in share
 //! server plus the Cloudflare tunnel for one-click sharing.
 
 pub mod local_share;
@@ -29,7 +29,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building PointKing")
+        .expect("error while building ShibaMark")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 app.state::<local_share::LocalShare>().shutdown();
@@ -37,12 +37,16 @@ pub fn run() {
         });
 }
 
-/// Debug builds only: `POINTKING_UPDATE_SELFTEST=1` checks for an update,
-/// downloads it (which verifies the signature), prints the outcome and quits.
+/// Debug builds only: `SHIBAMARK_UPDATE_SELFTEST=1` (or legacy
+/// `POINTKING_UPDATE_SELFTEST=1`) checks for an update, downloads it (which
+/// verifies the signature), prints the outcome and quits.
 #[cfg(debug_assertions)]
 fn update_self_test<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     use tauri_plugin_updater::UpdaterExt;
-    if std::env::var_os("POINTKING_UPDATE_SELFTEST").is_none() {
+    if std::env::var_os("SHIBAMARK_UPDATE_SELFTEST")
+        .or_else(|| std::env::var_os("POINTKING_UPDATE_SELFTEST"))
+        .is_none()
+    {
         return;
     }
     let app = app.clone();

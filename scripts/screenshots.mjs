@@ -226,7 +226,7 @@ function frameHtml(png, { kind, dark, address }) {
   const chrome =
     kind === "browser"
       ? `<div class="bar"><span class="dots"><i></i><i></i><i></i></span><div class="url">🔒 ${address}</div><span class="dots ghost"><i></i><i></i><i></i></span></div>`
-      : `<div class="bar"><span class="dots"><i></i><i></i><i></i></span><b>PointKing</b><span class="dots ghost"><i></i><i></i><i></i></span></div>`;
+      : `<div class="bar"><span class="dots"><i></i><i></i><i></i></span><b>ShibaMark</b><span class="dots ghost"><i></i><i></i><i></i></span></div>`;
   return `<!doctype html><meta charset="utf-8"><style>
     *{margin:0;box-sizing:border-box}
     body{padding:36px 44px 56px;background:transparent;font-family:${FONT}}

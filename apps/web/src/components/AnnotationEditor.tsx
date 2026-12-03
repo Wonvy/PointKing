@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Trash2, X } from "lucide-react";
-import { ANNOTATION_KINDS, type Annotation, type AnnotationKind } from "@pointking/annotate";
-import { KIND_COLOR_VAR, cx } from "@pointking/ui";
+import { ANNOTATION_KINDS, type Annotation, type AnnotationKind } from "@shibamark/annotate";
+import { KIND_COLOR_VAR, cx } from "@shibamark/ui";
 import { cancelEditor, deleteAnnotation, submitEditor } from "../actions";
 import { editorState } from "../editorState";
 import { useApp, useT } from "../store";

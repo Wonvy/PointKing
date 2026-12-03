@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Renders the desktop brand assets from the official crown in
- * assets/pointking-icon.svg:
+ * assets/shibamark-icon.svg:
  *
  *   apps/desktop/branding/app-icon.png            1024² source for `tauri icon`
  *   apps/desktop/src-tauri/icons/*                every app icon size (via `tauri icon`)
@@ -24,9 +24,9 @@ const brandingDir = join(desktop, "branding");
 const iconsDir = join(desktop, "src-tauri/icons");
 const installerDir = join(desktop, "src-tauri/installer");
 
-const source = readFileSync(join(root, "assets/pointking-icon.svg"), "utf8");
+const source = readFileSync(join(root, "assets/shibamark-icon.svg"), "utf8");
 const CROWN_PATH = /<path[^>]*\sd="([^"]+)"/.exec(source)?.[1];
-if (!CROWN_PATH) throw new Error("Crown path not found in assets/pointking-icon.svg");
+if (!CROWN_PATH) throw new Error("Crown path not found in assets/shibamark-icon.svg");
 const CROWN_W = 524.4;
 const CROWN_H = 390.24;
 
@@ -63,7 +63,7 @@ const APP_ICON = page(
 // NSIS welcome/finish sidebar (164×314). No words besides the brand: the installer text is localized.
 const NSIS_SIDEBAR = page(
   `<div class="side"><div class="dots"></div><div class="glow"></div>
-     <div class="mark">${crown(84, "s")}<b>PointKing</b></div></div>`,
+     <div class="mark">${crown(84, "s")}<b>ShibaMark</b></div></div>`,
   `.side{position:relative;width:164px;height:314px;overflow:hidden;
      background:linear-gradient(170deg,#23252c 0%,#141519 60%,#0c0d10 100%)}
    .dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.09) 1px,transparent 1.2px);background-size:12px 12px}
@@ -74,7 +74,7 @@ const NSIS_SIDEBAR = page(
 
 // NSIS page header (150×57), shown on white.
 const NSIS_HEADER = page(
-  `<div class="head">${crown(34, "h")}<b>PointKing</b></div>`,
+  `<div class="head">${crown(34, "h")}<b>ShibaMark</b></div>`,
   `.head{width:150px;height:57px;display:flex;align-items:center;justify-content:center;gap:8px;background:#fff}
    b{color:#14161b;font-size:15px;font-weight:700}`,
 );
@@ -82,12 +82,12 @@ const NSIS_HEADER = page(
 // macOS DMG window (660×400). Icons sit at (170,190) and (490,190); see tauri.conf.json.
 const DMG_BACKGROUND = page(
   `<div class="win"><div class="dots"></div>
-     <header>${crown(26, "d")}<b>PointKing</b></header>
+     <header>${crown(26, "d")}<b>ShibaMark</b></header>
      <svg class="arrow" width="150" height="40" viewBox="0 0 150 40"><defs>
        <linearGradient id="a" x1="0" y1="0" x2="150" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffb300"/><stop offset="1" stop-color="#ff4a00"/></linearGradient></defs>
        <path d="M6 20 H128" stroke="url(#a)" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 11"/>
        <path d="M124 9 L141 20 L124 31" fill="none" stroke="#ff4a00" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-     <footer><p>Drag PointKing to Applications to install</p><p class="zh">将 PointKing 拖到“应用程序”文件夹即可完成安装</p></footer>
+     <footer><p>Drag ShibaMark to Applications to install</p><p class="zh">将 ShibaMark 拖到“应用程序”文件夹即可完成安装</p></footer>
    </div>`,
   `.win{position:relative;width:660px;height:400px;overflow:hidden;background:linear-gradient(180deg,#fafbfc 0%,#eef0f3 100%)}
    .dots{position:absolute;inset:0;background-image:radial-gradient(rgba(20,22,27,.10) 1px,transparent 1.2px);background-size:14px 14px;
@@ -118,7 +118,11 @@ try {
   const iconPng = join(brandingDir, "app-icon.png");
   writeFileSync(iconPng, await render(browser, APP_ICON, { width: 1024, height: 1024, transparent: true }));
   const generated = join(scratch, "icons");
-  execFileSync("npx", ["--no-install", "tauri", "icon", iconPng, "--output", generated], { cwd: desktop, stdio: "inherit" });
+  execFileSync("npx", ["--no-install", "tauri", "icon", iconPng, "--output", generated], {
+    cwd: desktop,
+    stdio: "inherit",
+    shell: process.platform === "win32",
+  });
   for (const name of ["32x32.png", "128x128.png", "128x128@2x.png", "icon.png", "icon.icns", "icon.ico"]) {
     copyFileSync(join(generated, name), join(iconsDir, name));
   }
@@ -138,10 +142,19 @@ try {
   const dmg2 = join(brandingDir, "dmg-background@2x.png");
   writeFileSync(dmg1, await render(browser, DMG_BACKGROUND, { width: 660, height: 400 }));
   writeFileSync(dmg2, await render(browser, DMG_BACKGROUND, { width: 660, height: 400, scale: 2 }));
+  const dmgTiff = join(installerDir, "dmg-background.tiff");
   if (process.platform === "darwin") {
-    execFileSync("tiffutil", ["-cathidpicheck", dmg1, dmg2, "-out", join(installerDir, "dmg-background.tiff")], { stdio: "ignore" });
+    execFileSync("tiffutil", ["-cathidpicheck", dmg1, dmg2, "-out", dmgTiff], { stdio: "ignore" });
   } else {
-    console.warn("Skipped dmg-background.tiff: tiffutil is macOS-only.");
+    try {
+      execFileSync(
+        "magick",
+        ["-respect-parentheses", "(", dmg1, "-units", "PixelsPerInch", "-density", "72", ")", "(", dmg2, "-units", "PixelsPerInch", "-density", "144", ")", "-compress", "LZW", dmgTiff],
+        { stdio: "ignore" },
+      );
+    } catch {
+      console.warn("Skipped dmg-background.tiff: requires tiffutil (macOS) or ImageMagick (magick).");
+    }
   }
   console.log("Brand assets written to apps/desktop/branding, src-tauri/icons and src-tauri/installer.");
 } finally {

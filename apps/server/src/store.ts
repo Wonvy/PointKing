@@ -4,7 +4,7 @@
  */
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
-import type { Annotation, Tombstone } from "@pointking/annotate";
+import type { Annotation, Tombstone } from "@shibamark/annotate";
 
 export const SHARE_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 export const FILE_KEY_PATTERN = /^(main|page-[A-Za-z0-9_-]{1,40})$/;

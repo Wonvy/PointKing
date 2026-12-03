@@ -1,6 +1,6 @@
 import { type CSSProperties, memo, type ReactNode, useEffect, useRef } from "react";
 import { X } from "lucide-react";
-import { type PageSource, renderPdfPage, renderPdfTextLayer } from "@pointking/viewer";
+import { type PageSource, renderPdfPage, renderPdfTextLayer } from "@shibamark/viewer";
 import { deletePage } from "../actions";
 import { attachVideo, detachVideo } from "../video";
 import { PAGE_WIDTH, useT } from "../store";

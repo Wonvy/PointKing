@@ -1,10 +1,10 @@
 /**
  * Starts the share server.
  *
- *   PORT=8787 HOST=0.0.0.0 DATA_DIR=./data WEB_DIR=../web/dist npm start -w @pointking/server
+ *   PORT=8787 HOST=0.0.0.0 DATA_DIR=./data WEB_DIR=../web/dist npm start -w @shibamark/server
  *
- * POINTKING_SECRET signs access cookies; when it is not set a random one is
- * created in DATA_DIR/secret and reused across restarts.
+ * SHIBAMARK_SECRET (or legacy POINTKING_SECRET) signs access cookies; when it is
+ * not set a random one is created in DATA_DIR/secret and reused across restarts.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -19,7 +19,8 @@ const dataDir = resolve(process.env.DATA_DIR || join(here, "../data"));
 const webDir = resolve(process.env.WEB_DIR || join(here, "../../web/dist"));
 
 async function loadSecret(): Promise<string> {
-  if (process.env.POINTKING_SECRET) return process.env.POINTKING_SECRET;
+  const configured = process.env.SHIBAMARK_SECRET || process.env.POINTKING_SECRET;
+  if (configured) return configured;
   const path = join(dataDir, "secret");
   try {
     return (await readFile(path, "utf8")).trim();
@@ -42,4 +43,4 @@ await removeExpired();
 setInterval(() => void removeExpired(), 10 * 60 * 1000).unref();
 
 await app.listen({ port, host });
-console.log(`PointKing share server on http://${host}:${port} (data: ${dataDir})`);
+console.log(`ShibaMark share server on http://${host}:${port} (data: ${dataDir})`);

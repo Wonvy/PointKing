@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="apps/desktop/branding/app-icon.png" width="116" alt="PointKing 图标">
+<img src="apps/desktop/branding/app-icon.png" width="116" alt="ShibaMark 图标">
 
-# PointKing
+# ShibaMark
 
 **在设计稿上标注，分享给客户，每一处修改都有记录。**
 
-[![最新版本](https://img.shields.io/github/v/release/Wonvy/PointKing?style=flat-square&color=ff5a12&label=release)](https://github.com/Wonvy/PointKing/releases/latest) [![安装包构建](https://img.shields.io/github/actions/workflow/status/Wonvy/PointKing/desktop.yml?style=flat-square&label=installers)](https://github.com/Wonvy/PointKing/actions/workflows/desktop.yml) ![macOS 和 Windows](https://img.shields.io/badge/macOS%20%C2%B7%20Windows-14161b?style=flat-square)
+[![最新版本](https://img.shields.io/github/v/release/Wonvy/ShibaMark?style=flat-square&color=ff5a12&label=release)](https://github.com/Wonvy/ShibaMark/releases/latest) [![安装包构建](https://img.shields.io/github/actions/workflow/status/Wonvy/ShibaMark/desktop.yml?style=flat-square&label=installers)](https://github.com/Wonvy/ShibaMark/actions/workflows/desktop.yml) ![macOS 和 Windows](https://img.shields.io/badge/macOS%20%C2%B7%20Windows-14161b?style=flat-square)
 
 [English](README.md) · **简体中文**
 
@@ -16,10 +16,10 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/zh/workspace-dark.webp">
-  <img src="docs/images/zh/workspace.webp" alt="PointKing：一张带 5 条编号标注的海报，右侧是标注列表">
+  <img src="docs/images/zh/workspace.webp" alt="ShibaMark：一张带 5 条编号标注的海报，右侧是标注列表">
 </picture>
 
-PointKing 是给设计师用的桌面小工具：拖入图片、PDF 或视频，把要改的地方标清楚，再把链接和 6 位访问码发给客户。客户用浏览器就能看稿、加意见，不用注册也不用安装，双方的标注会互相同步。
+ShibaMark 是给设计师用的桌面小工具：拖入图片、PDF 或视频，把要改的地方标清楚，再把链接和 6 位访问码发给客户。客户用浏览器就能看稿、加意见，不用注册也不用安装，双方的标注会互相同步。
 
 <table>
 <tr>
@@ -33,14 +33,14 @@ PointKing 是给设计师用的桌面小工具：拖入图片、PDF 或视频，
 
 | | 安装包 | 系统要求 |
 |---|---|---|
-| **macOS** | `PointKing_<版本>_universal.dmg` | macOS 12 及以上，Apple 芯片或 Intel |
-| **Windows** | `PointKing_<版本>_x64-setup.exe` | Windows 10 / 11（64 位） |
+| **macOS** | `ShibaMark_<版本>_universal.dmg` | macOS 12 及以上，Apple 芯片或 Intel |
+| **Windows** | `ShibaMark_<版本>_x64-setup.exe` | Windows 10 / 11（64 位） |
 
-**[→ 下载最新版本](https://github.com/Wonvy/PointKing/releases/latest)**
+**[→ 下载最新版本](https://github.com/Wonvy/ShibaMark/releases/latest)**
 
 客户不需要安装，用浏览器打开你发的链接即可。安装界面和软件本身都会跟随系统语言显示中文或英文。
 
-**自动更新：** PointKing 启动时会检查新版本（也可以点“使用帮助 → 检查更新”），先告诉你更新了什么，你点“立即更新”才会安装。更新包都有签名，和软件内置公钥对不上、或者版本比现在旧的都会被拒绝。当前版本号显示在左上角 Logo 旁边。
+**自动更新：** ShibaMark 启动时会检查新版本（也可以点“使用帮助 → 检查更新”），先告诉你更新了什么，你点“立即更新”才会安装。更新包都有签名，和软件内置公钥对不上、或者版本比现在旧的都会被拒绝。当前版本号显示在左上角 Logo 旁边。
 
 <details>
 <summary><b>第一次打开时系统提示安全警告？</b></summary>
@@ -48,7 +48,7 @@ PointKing 是给设计师用的桌面小工具：拖入图片、PDF 或视频，
 
 安装包暂时还没有代码签名，系统会拦一次：
 
-- **macOS**：先打开一次 PointKing，然后到“系统设置 → 隐私与安全性”，点**仍要打开**。
+- **macOS**：先打开一次 ShibaMark，然后到“系统设置 → 隐私与安全性”，点**仍要打开**。
 - **Windows**：出现 SmartScreen 提示时，点**更多信息 → 仍要运行**。
 
 </details>
@@ -109,10 +109,10 @@ Windows 上用 <kbd>Ctrl</kbd> 代替 <kbd>⌘</kbd>。
 | | **本机分享**（桌面版默认） | **自己的服务器** |
 |---|---|---|
 | 准备工作 | 不用 | 先部署一次分享服务器 |
-| 链接什么时候能打开 | 你的电脑和 PointKing 开着时 | 一直可以，关机也行 |
-| 链接地址 | `https://….trycloudflare.com`，每次启动 PointKing 会变 | 自己的域名，不会变 |
+| 链接什么时候能打开 | 你的电脑和 ShibaMark 开着时 | 一直可以，关机也行 |
+| 链接地址 | `https://….trycloudflare.com`，每次启动 ShibaMark 会变 | 自己的域名，不会变 |
 
-**本机分享**：点“分享”就行，不用填服务器地址。PointKing 在软件里自带分享服务器，并通过免费的 [Cloudflare 快速隧道](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)生成外网链接。电脑上已经装了 `cloudflared` 就直接用；没有的话，第一次会从 Cloudflare 官方下载（macOS 约 20 MB，Windows 约 55 MB）并校验 SHA-256，之后不再下载。重启后外网地址变了，所有分享会自动换成新地址，并提醒你把新链接再发一次。快速隧道不保证可用性，同时最多 200 个请求，看稿足够；需要链接长期稳定，请用自己的服务器。
+**本机分享**：点“分享”就行，不用填服务器地址。ShibaMark 在软件里自带分享服务器，并通过免费的 [Cloudflare 快速隧道](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)生成外网链接。电脑上已经装了 `cloudflared` 就直接用；没有的话，第一次会从 Cloudflare 官方下载（macOS 约 20 MB，Windows 约 55 MB）并校验 SHA-256，之后不再下载。重启后外网地址变了，所有分享会自动换成新地址，并提醒你把新链接再发一次。快速隧道不保证可用性，同时最多 200 个请求，看稿足够；需要链接长期稳定，请用自己的服务器。
 
 ### 自己部署分享服务器
 
@@ -124,13 +124,13 @@ npm run build          # 构建发给客户的网页
 npm run server:start   # http://localhost:8787
 ```
 
-把它放到 HTTPS 反向代理后面（或用绑定自己域名的 [Cloudflare 命名隧道](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/)），再在“分享 → 自己的服务器”里填上这个地址；也可以用仓库变量 `PK_SERVER` 把地址直接打进安装包。
+把它放到 HTTPS 反向代理后面（或用绑定自己域名的 [Cloudflare 命名隧道](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/)），再在“分享 → 自己的服务器”里填上这个地址；也可以用仓库变量 `SHIBAMARK_SERVER` 把地址直接打进安装包。
 
 | 环境变量 | 默认值 | 用途 |
 |---|---|---|
 | `PORT` / `HOST` | `8787` / `0.0.0.0` | 监听端口和地址 |
 | `DATA_DIR` | `apps/server/data` | 分享的文件和记录 |
-| `POINTKING_SECRET` | 自动生成并存在 `DATA_DIR` | 给客户会话签名 |
+| `SHIBAMARK_SECRET` | 自动生成并存在 `DATA_DIR` | 给客户会话签名 |
 | `MAX_UPLOAD_BYTES` | 1 GB | 单个分享文件的上限 |
 
 **访问码怎么保护**（两种服务器相同）： 链接是 128 位随机数；服务器只保存访问码和设计师令牌的哈希；连续输错 5 次锁定 15 分钟，累计 20 次冻结，同一 IP 每分钟最多试 10 次。
@@ -206,6 +206,6 @@ npm run screenshots   # README 里的中英文截图（需要先启动 dev 和 s
 
 ## 进度
 
-PointKing 2.0 仍在重写中，详见[功能清单](docs/p0-parity.md)和[整体方案](docs/pointking-2-proposal.html)。还没做：代码签名、局域网直连、手机端布局、文件版本管理。
+ShibaMark 2.0 仍在重写中，详见[功能清单](docs/p0-parity.md)和[整体方案](docs/pointking-2-proposal.html)。还没做：代码签名、局域网直连、手机端布局、文件版本管理。
 
 旧版 1.x 仍在仓库根目录，说明移到了 [docs/legacy-1.x.md](docs/legacy-1.x.md)。

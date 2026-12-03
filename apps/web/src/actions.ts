@@ -6,8 +6,8 @@ import {
   createAnnotation,
   isCommittable,
   touch,
-} from "@pointking/annotate";
-import { Library, migrateLegacyData } from "@pointking/library";
+} from "@shibamark/annotate";
+import { Library, migrateLegacyData } from "@shibamark/library";
 import {
   UnsupportedFileError,
   audioPeaks,
@@ -15,7 +15,7 @@ import {
   createThumbnail,
   fileFamily,
   loadDocument,
-} from "@pointking/viewer";
+} from "@shibamark/viewer";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { editorState } from "./editorState";
 import {

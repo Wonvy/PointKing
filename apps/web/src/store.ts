@@ -1,9 +1,9 @@
 import type { UpdateInfo } from "./desktop";
 import { create } from "zustand";
-import type { Annotation, AnnotationKind } from "@pointking/annotate";
-import { type Language, type MessageKey, detectLanguage, translate } from "@pointking/i18n";
-import type { DocumentSummary, ShareLink } from "@pointking/library";
-import type { LoadedDocument } from "@pointking/viewer";
+import type { Annotation, AnnotationKind } from "@shibamark/annotate";
+import { type Language, type MessageKey, detectLanguage, translate } from "@shibamark/i18n";
+import type { DocumentSummary, ShareLink } from "@shibamark/library";
+import type { LoadedDocument } from "@shibamark/viewer";
 
 /** Width of a page on the canvas at 100% zoom, in CSS pixels. */
 export const PAGE_WIDTH = 880;

@@ -3,8 +3,8 @@
  * the client opens /s/:id, enters the code and reviews. Both sides keep their
  * annotations in step through ShareSync.
  */
-import type { ShareLink } from "@pointking/library";
-import { audioPeaks, loadDocument } from "@pointking/viewer";
+import type { ShareLink } from "@shibamark/library";
+import { audioPeaks, loadDocument } from "@shibamark/viewer";
 import * as api from "./api";
 import { applyRemoteAnnotations, getLibrary, onLocalAnnotationChange, refreshDocuments } from "./actions";
 import { isDesktop, localApiBase, startLocalSharing, watchLocalShare } from "./desktop";

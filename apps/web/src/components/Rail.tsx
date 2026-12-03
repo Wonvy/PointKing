@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FilePlus2, FileText, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
-import type { DocumentSummary } from "@pointking/library";
-import { cx } from "@pointking/ui";
+import type { DocumentSummary } from "@shibamark/library";
+import { cx } from "@shibamark/ui";
 import { appendImages, createBoard, deleteDocument, deleteDocuments, openDocument, openFiles, renameDocument } from "../actions";
 import { useApp, useT } from "../store";
 
